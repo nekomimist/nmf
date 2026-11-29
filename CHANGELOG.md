@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Refresh the main file-manager window to match the updated dialog styling while
+  preserving file-list density: paint row selection and status tints behind
+  text, align size and timestamp columns with muted metadata styling, and
+  harmonize default file-list colors with the light and dark palettes.
+- Separate the main header (toolbar and clickable inset path bar with
+  leaf-preserving elision and SMB/archive badges) and footer status bar (with
+  highlighted mark counts, active filter badge, clickable sort chip, accented
+  notices, and error-bordered stale cache badges).
+- Style the Jobs button by state (flat when idle, primary when active, danger
+  when failures are unacknowledged), mark the active window header with a thin
+  accent line, present the busy overlay in a compact centered card, and slim
+  the open-destination window highlight frame.
+
 ## 0.2.1 - 2026-11-25
 
 - Fix memory growth from font caching when dialogs are opened repeatedly.
