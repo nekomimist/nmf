@@ -113,19 +113,16 @@ func (fm *FileManager) setupUI() {
 	fm.headerBar.SetAccentActive(fm.windowActive)
 	// Subscribe to job updates to update indicator
 	fm.jobsUnsub = fm.jobManager().Subscribe(func() { fyne.Do(fm.onJobsUpdated) })
-	listArea := container.NewMax(
+	fm.listArea = container.NewBorder(
+		fm.searchOverlay.GetContainer(), // Pushes the file list down while active so row 0 stays visible
+		nil, nil, nil,
 		fm.fileList,
-		container.NewBorder(
-			fm.searchOverlay.GetContainer(), // Overlay at top of file list, keeping header and path visible
-			nil, nil, nil,
-			nil,
-		),
 	)
 	mainContent := container.NewBorder(
 		fm.headerBar,
 		fm.footerBar,
 		nil, nil,
-		listArea,
+		fm.listArea,
 	)
 	fm.windowHighlight = ui.NewHighlightFrame(fm.customTheme)
 

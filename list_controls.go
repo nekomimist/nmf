@@ -468,6 +468,7 @@ func (fm *FileManager) ShowIncrementalSearchDialog() {
 	// Set up cancellation callback. Accept is handled by IncrementalSearchKeyHandler.
 	fm.searchOverlay.SetCancelCallback(func() {
 		debugPrint("FileManager: Incremental search cancelled")
+		fm.refreshSearchOverlayLayout()
 		// Pop the search handler and refocus main view
 		fm.keyManager.BeginOwnerTransition("search.cancelCallback", func() {
 			fm.keyManager.RemoveHandler(fm.searchToken)
@@ -478,6 +479,10 @@ func (fm *FileManager) ShowIncrementalSearchDialog() {
 	// Push the search handler and show overlay
 	fm.searchToken = fm.keyManager.PushHandler(fm.searchHandler)
 	fm.searchOverlay.Show(fm.window)
+	fm.refreshSearchOverlayLayout()
+	if fm.fileList != nil {
+		fm.RefreshCursor()
+	}
 }
 
 // ShowSortDialog shows the sort configuration dialog.
@@ -569,6 +574,7 @@ func (fm *FileManager) HideIncrementalSearchOverlay() {
 	if fm.searchOverlay != nil {
 		fm.searchOverlay.Hide()
 	}
+	fm.refreshSearchOverlayLayout()
 }
 
 // AcceptIncrementalSearchOverlay hides the search overlay after accepting a match.
@@ -576,10 +582,17 @@ func (fm *FileManager) AcceptIncrementalSearchOverlay() {
 	if fm.searchOverlay != nil {
 		fm.searchOverlay.HideAccepted()
 	}
+	fm.refreshSearchOverlayLayout()
 	fm.keyManager.BeginOwnerTransition("search.acceptCallback", func() {
 		fm.keyManager.RemoveHandler(fm.searchToken)
 		fm.FocusFileList()
 	})
+}
+
+func (fm *FileManager) refreshSearchOverlayLayout() {
+	if fm.listArea != nil {
+		fm.listArea.Refresh()
+	}
 }
 
 // IsIncrementalSearchVisible returns whether the search overlay is visible.
