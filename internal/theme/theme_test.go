@@ -142,6 +142,14 @@ func TestDialogOverrideThemeRestoresCompactInnerPaddingWithoutChangingBase(t *te
 	if got := wideDialogTheme.Size(theme.SizeNamePadding); got != 10 {
 		t.Fatalf("wide dialog padding = %v, want base padding 10", got)
 	}
+
+	chromeTheme := NewChromeOverrideTheme(base)
+	if got := chromeTheme.Size(theme.SizeNameInnerPadding); got != chromeInnerPadding {
+		t.Fatalf("chrome inner padding = %v, want %v", got, chromeInnerPadding)
+	}
+	if got := chromeTheme.Size(theme.SizeNamePadding); got != chromeMinPadding {
+		t.Fatalf("chrome padding = %v, want %v", got, chromeMinPadding)
+	}
 }
 
 func TestCustomThemeMonospaceFontDoesNotFallBackToCustomFont(t *testing.T) {

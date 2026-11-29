@@ -555,7 +555,7 @@ func (fm *FileManager) ShowPathEditDialog() {
 
 func (fm *FileManager) setPathDisplay(path string) {
 	if fm.pathDisplay != nil {
-		fm.pathDisplay.SetText(path)
+		fm.pathDisplay.SetPath(path)
 	}
 }
 
@@ -715,4 +715,5 @@ func (fm *FileManager) applySort(sortConfig config.SortConfig) {
 	// Sorting changes row assignments even when the cursor stays at the same
 	// index (for example, on ".."). Refresh every visible row before restoring it.
 	fm.refreshListAndCursor()
+	fm.updateStatusBar()
 }

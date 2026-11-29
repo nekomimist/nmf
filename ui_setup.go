@@ -6,18 +6,21 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
 	"nmf/internal/keymanager"
+	customtheme "nmf/internal/theme"
 	"nmf/internal/ui"
 )
 
 func (fm *FileManager) setupUI() {
-	// Path display. Editing is handled through the line edit dialog.
-	fm.pathDisplay = widget.NewLabel(fm.GetCurrentPath())
-	fm.pathDisplay.TextStyle = fyne.TextStyle{Monospace: true}
-	fm.pathDisplay.Truncation = fyne.TextTruncateClip
+	// Path display. Clicking opens the same line edit dialog as the shortcut.
+	fm.pathDisplay = ui.NewPathBar(
+		fm.GetCurrentPath(),
+		fm.mainScreenPointerCommand(keymanager.CommandPathEdit, fm.ShowPathEditDialog),
+	)
 	fm.statusLabel = widget.NewLabel("")
 	fm.statusLabel.TextStyle = fyne.TextStyle{Monospace: true}
 	// Truncate instead of wrap so the label always renders as exactly one
@@ -26,10 +29,14 @@ func (fm *FileManager) setupUI() {
 	// single-line invariant.
 	fm.statusLabel.Truncation = fyne.TextTruncateClip
 	fm.cacheStatusBadge = newDirectoryCacheStatusBadge(fm.customTheme)
-	statusBar := container.NewStack(
+	fm.statusBarView = newMainStatusBar(
 		fm.statusLabel,
-		fm.cacheStatusBadge.container,
+		fm.cacheStatusBadge,
+		fm.customTheme,
+		fm.mainScreenPointerCommand(keymanager.CommandFilterShow, fm.ShowFilterDialog),
+		fm.mainScreenPointerCommand(keymanager.CommandSortShow, fm.ShowSortDialog),
 	)
+	fm.footerBar = ui.NewChromeBar(fm.statusBarView.container, ui.ChromeBarDividerTop, 2, 2, 6, 6)
 
 	// Create file list
 	fm.fileListItemHeight = fm.newFileListRow().MinSize().Height
@@ -95,13 +102,20 @@ func (fm *FileManager) setupUI() {
 	fm.jobsButton.Importance = widget.MediumImportance
 
 	// Layout with search overlay
-	// Top row: toolbar on left, Jobs button on right
+	// Top row: toolbar on left, Jobs button on right with compact chrome padding
 	toolbarRow := container.NewBorder(nil, nil, nil, fm.jobsButton, toolbar)
+	chromeToolbarRow := container.NewThemeOverride(toolbarRow, customtheme.NewChromeOverrideTheme(fm.customTheme))
+	headerContent := container.NewVBox(
+		chromeToolbarRow,
+		container.New(layout.NewCustomPaddedLayout(2, 0, 0, 0), fm.pathDisplay),
+	)
+	fm.headerBar = ui.NewChromeBar(headerContent, ui.ChromeBarDividerBottom, 3, 4, 6, 6)
 	// Subscribe to job updates to update indicator
 	fm.jobsUnsub = fm.jobManager().Subscribe(func() { fyne.Do(fm.onJobsUpdated) })
 	mainContent := container.NewBorder(
-		container.NewVBox(toolbarRow, fm.pathDisplay, statusBar),
-		nil, nil, nil,
+		fm.headerBar,
+		fm.footerBar,
+		nil, nil,
 		fm.fileList,
 	)
 	fm.windowHighlight = ui.NewHighlightFrame(fm.customTheme)
@@ -135,8 +149,9 @@ func (fm *FileManager) setupUI() {
 	fm.setupDropHandler()
 	fm.window.Resize(fm.initialWindowSize)
 
-	// Initialize jobs indicator state
+	// Initialize jobs indicator and footer status state
 	fm.onJobsUpdated()
+	fm.updateStatusBar()
 
 	// Ensure initial focus sits on the main-screen KeySink.
 	fm.FocusFileList()

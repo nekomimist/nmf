@@ -26,9 +26,12 @@ type FileManager struct {
 	fileListView          *ui.KeySink
 	fileListItemHeight    float32
 	windowHighlight       *ui.HighlightFrame
+	headerBar             *ui.ChromeBar
+	footerBar             *ui.ChromeBar
 	windowActive          bool
-	pathDisplay           *widget.Label
+	pathDisplay           *ui.PathBar
 	statusLabel           *widget.Label
+	statusBarView         *mainStatusBar
 	cacheStatusBadge      *directoryCacheStatusBadge
 	cacheStatusBadgeReady bool
 	cacheStatusBadgeGen   uint64

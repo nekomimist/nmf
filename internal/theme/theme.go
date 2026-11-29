@@ -384,43 +384,62 @@ func (t *CustomTheme) resolveConfiguredColor(value config.ThemeColorValue, varia
 const (
 	dialogInnerPadding float32 = 5
 	dialogMinPadding   float32 = 6
+	chromeInnerPadding float32 = 3
+	chromeMinPadding   float32 = 4
 )
 
 // NewDialogOverrideTheme returns a scoped theme for dialog surfaces so buttons,
 // entries, and controls keep compact inner padding while the main file list
 // retains its zero-inner-padding density.
 func NewDialogOverrideTheme(base fyne.Theme) fyne.Theme {
+	return newPaddingOverrideTheme(base, dialogInnerPadding, dialogMinPadding)
+}
+
+// NewChromeOverrideTheme returns a scoped theme for main-window chrome rows
+// (toolbar and action controls) with tighter padding than dialogs so the main
+// file list preserves vertical density.
+func NewChromeOverrideTheme(base fyne.Theme) fyne.Theme {
+	return newPaddingOverrideTheme(base, chromeInnerPadding, chromeMinPadding)
+}
+
+func newPaddingOverrideTheme(base fyne.Theme, innerPadding, minPadding float32) fyne.Theme {
 	if base == nil {
 		base = fynetheme.DefaultTheme()
 	}
-	return &dialogOverrideTheme{base: base}
+	return &paddingOverrideTheme{
+		base:         base,
+		innerPadding: innerPadding,
+		minPadding:   minPadding,
+	}
 }
 
-type dialogOverrideTheme struct {
-	base fyne.Theme
+type paddingOverrideTheme struct {
+	base         fyne.Theme
+	innerPadding float32
+	minPadding   float32
 }
 
-func (t *dialogOverrideTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
+func (t *paddingOverrideTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
 	return t.base.Color(name, variant)
 }
 
-func (t *dialogOverrideTheme) Font(style fyne.TextStyle) fyne.Resource {
+func (t *paddingOverrideTheme) Font(style fyne.TextStyle) fyne.Resource {
 	return t.base.Font(style)
 }
 
-func (t *dialogOverrideTheme) Icon(name fyne.ThemeIconName) fyne.Resource {
+func (t *paddingOverrideTheme) Icon(name fyne.ThemeIconName) fyne.Resource {
 	return t.base.Icon(name)
 }
 
-func (t *dialogOverrideTheme) Size(name fyne.ThemeSizeName) float32 {
+func (t *paddingOverrideTheme) Size(name fyne.ThemeSizeName) float32 {
 	switch name {
 	case fynetheme.SizeNameInnerPadding:
-		return dialogInnerPadding
+		return t.innerPadding
 	case fynetheme.SizeNamePadding:
-		if basePad := t.base.Size(name); basePad > dialogMinPadding {
+		if basePad := t.base.Size(name); basePad > t.minPadding {
 			return basePad
 		}
-		return dialogMinPadding
+		return t.minPadding
 	}
 	return t.base.Size(name)
 }
