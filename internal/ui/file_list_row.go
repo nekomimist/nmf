@@ -50,9 +50,6 @@ func NewFileListRow(cursorStyle config.CursorStyleConfig, nameColor color.RGBA) 
 	info.TextStyle = fyne.TextStyle{Monospace: true}
 	info.Importance = widget.LowImportance
 
-	textSize := fyne.CurrentApp().Settings().Theme().Size(theme.SizeNameText)
-	icon.Resize(fyne.NewSize(textSize, textSize))
-
 	row := &FileListRow{
 		Icon:        icon,
 		NameLabel:   name,
@@ -257,6 +254,10 @@ func (r *fileListRowRenderer) MinSize() fyne.Size {
 }
 
 func (r *fileListRowRenderer) Refresh() {
+	radius := r.row.selectionRadius()
+	r.status.CornerRadius = radius
+	r.selection.CornerRadius = radius
+	r.cursorBackground.CornerRadius = radius
 	r.applyColors(true)
 }
 

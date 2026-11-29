@@ -20,9 +20,58 @@ import (
 )
 
 const (
-	statusNoticeDuration           = 5 * time.Second
-	directoryCacheStatusBadgeDelay = 250 * time.Millisecond
+	statusNoticeDuration                   = 5 * time.Second
+	directoryCacheStatusBadgeDelay         = 250 * time.Millisecond
+	filterChipMaxWidth             float32 = 220
+	cacheBadgeHorizPad             float32 = 6
 )
+
+// tapShield absorbs pointer taps so an overlaid badge does not forward clicks
+// to interactive chips underneath it.
+type tapShield struct {
+	widget.BaseWidget
+	content fyne.CanvasObject
+}
+
+func newTapShield(content fyne.CanvasObject) *tapShield {
+	s := &tapShield{content: content}
+	s.ExtendBaseWidget(s)
+	return s
+}
+
+func (s *tapShield) CreateRenderer() fyne.WidgetRenderer {
+	return widget.NewSimpleRenderer(s.content)
+}
+
+func (s *tapShield) Tapped(_ *fyne.PointEvent)          {}
+func (s *tapShield) TappedSecondary(_ *fyne.PointEvent) {}
+
+// fixedHeightStackLayout stacks its children like container.NewStack, but
+// keeps MinSize().Height equal to the tallest child regardless of visibility so
+// switching between stats, notices, and cache overlays never shifts the list.
+type fixedHeightStackLayout struct{}
+
+func (fixedHeightStackLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	var maxW, maxH float32
+	for _, o := range objects {
+		minSize := o.MinSize()
+		if minSize.Height > maxH {
+			maxH = minSize.Height
+		}
+		if o.Visible() && minSize.Width > maxW {
+			maxW = minSize.Width
+		}
+	}
+	return fyne.NewSize(maxW, maxH)
+}
+
+func (fixedHeightStackLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	pos := fyne.NewPos(0, 0)
+	for _, o := range objects {
+		o.Move(pos)
+		o.Resize(size)
+	}
+}
 
 type directoryCacheStatusBadge struct {
 	container     *fyne.Container
@@ -66,7 +115,11 @@ func newDirectoryCacheStatusBadge(themeProvider *customtheme.CustomTheme) *direc
 		Theme:      themeProvider,
 		foreground: themeProvider.GetCustomColor(customtheme.ColorSearchOverlayForeground),
 	}
-	content := container.NewStack(background, container.NewThemeOverride(label, badgeTheme))
+	paddedLabel := container.New(
+		layout.NewCustomPaddedLayout(0, 0, cacheBadgeHorizPad, cacheBadgeHorizPad),
+		container.NewThemeOverride(label, badgeTheme),
+	)
+	content := container.NewStack(background, newTapShield(paddedLabel))
 	content.Hide()
 	badge := &directoryCacheStatusBadge{
 		container:     container.NewBorder(nil, nil, nil, content),
@@ -160,6 +213,7 @@ func newMainStatusBar(
 	entryLabel.Truncation = fyne.TextTruncateClip
 
 	filterChip := ui.NewStatusChip("", ui.StatusChipAccent, onFilterTap)
+	filterChip.SetMaxWidth(filterChipMaxWidth)
 	filterChip.Hide()
 
 	storageLabel := widget.NewLabel("")
@@ -190,12 +244,15 @@ func newMainStatusBar(
 	noticeAccent := canvas.NewRectangle(accentColor)
 	noticeAccent.CornerRadius = 1
 	noticeAccent.SetMinSize(fyne.NewSize(3, 0))
-	noticeRow := container.NewBorder(
-		nil,
-		nil,
-		container.New(layout.NewCustomPaddedLayout(2, 2, 0, 6), noticeAccent),
-		nil,
-		statusLabel,
+	noticeRow := container.New(
+		layout.NewCustomPaddedLayout(1, 1, 0, 0),
+		container.NewBorder(
+			nil,
+			nil,
+			container.New(layout.NewCustomPaddedLayout(2, 2, 0, 6), noticeAccent),
+			nil,
+			statusLabel,
+		),
 	)
 	noticeRow.Hide()
 
@@ -205,7 +262,7 @@ func newMainStatusBar(
 	}
 
 	return &mainStatusBar{
-		container:     container.NewStack(layers...),
+		container:     container.New(fixedHeightStackLayout{}, layers...),
 		statsRow:      statsRow,
 		noticeRow:     noticeRow,
 		noticeAccent:  noticeAccent,
@@ -322,14 +379,27 @@ func formatSortChipText(sortConfig config.SortConfig) string {
 	return field + " " + arrow
 }
 
+func (s *mainStatusBar) setInteractive(enabled bool) {
+	if s == nil {
+		return
+	}
+	s.filterChip.SetInteractive(enabled)
+	s.sortChip.SetInteractive(enabled)
+}
+
 func (fm *FileManager) updateStatusBar() {
 	if fm == nil {
 		return
+	}
+	interactive := !fm.directoryListingNavigationOnly()
+	if fm.pathDisplay != nil {
+		fm.pathDisplay.SetInteractive(interactive)
 	}
 	if fm.statusLabel != nil {
 		fm.statusLabel.SetText(fm.statusBarText())
 	}
 	if fm.statusBarView != nil {
+		fm.statusBarView.setInteractive(interactive)
 		fm.statusBarView.update(fm)
 	}
 	if fm.cacheStatusBadge != nil {

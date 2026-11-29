@@ -106,7 +106,7 @@ func TestJobsButtonLabelAndImportance(t *testing.T) {
 		{
 			name:           "failure with remaining jobs",
 			summary:        jobs.Summary{Running: 1, Pending: 1, HasUnacknowledgedFailure: true},
-			wantLabel:      "Jobs (2)",
+			wantLabel:      "Jobs (2!)",
 			wantImportance: widget.DangerImportance,
 		},
 	}

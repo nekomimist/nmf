@@ -190,8 +190,8 @@ Jobs:
   execution context that validation opens is shared by every source of the job,
   so a remote backend is dialed once per job rather than once per source.
 - Failed jobs remain visible in history; selecting a failed job in the Jobs
-  window marks that failure as acknowledged so main-window Jobs indicators stop
-  error blinking for that job.
+  window marks that failure as acknowledged so main-window Jobs indicators
+  clear the failure highlight for that job.
 - Delete jobs support two modes:
   - `trash`: move each top-level source to the OS trash/recycle bin.
   - `permanent`: recursively remove each top-level source after UI confirmation.

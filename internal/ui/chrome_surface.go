@@ -157,26 +157,61 @@ const (
 type StatusChip struct {
 	widget.BaseWidget
 
-	text       string
-	tone       StatusChipTone
-	hovered    bool
-	onTapped   func()
-	background *canvas.Rectangle
-	label      *canvas.Text
+	text        string
+	tone        StatusChipTone
+	maxWidth    float32
+	interactive bool
+	hovered     bool
+	onTapped    func()
+	background  *canvas.Rectangle
+	label       *canvas.Text
 }
 
 // NewStatusChip creates a compact monospace status chip.
 func NewStatusChip(text string, tone StatusChipTone, onTapped func()) *StatusChip {
 	c := &StatusChip{
-		text:       text,
-		tone:       tone,
-		onTapped:   onTapped,
-		background: canvas.NewRectangle(color.Transparent),
-		label:      canvas.NewText(text, color.Transparent),
+		text:        text,
+		tone:        tone,
+		interactive: onTapped != nil,
+		onTapped:    onTapped,
+		background:  canvas.NewRectangle(color.Transparent),
+		label:       canvas.NewText(text, color.Transparent),
 	}
 	c.label.TextStyle = fyne.TextStyle{Monospace: true}
 	c.ExtendBaseWidget(c)
 	return c
+}
+
+// SetMaxWidth caps the chip's reported MinSize width so long labels elide
+// cleanly instead of expanding the host window. Pass <= 0 to remove the cap.
+func (c *StatusChip) SetMaxWidth(maxWidth float32) {
+	if c == nil {
+		return
+	}
+	if maxWidth < 0 {
+		maxWidth = 0
+	}
+	if c.maxWidth == maxWidth {
+		return
+	}
+	c.maxWidth = maxWidth
+	c.Refresh()
+}
+
+// SetInteractive enables or disables hover affordances for a clickable chip.
+func (c *StatusChip) SetInteractive(enabled bool) {
+	if c == nil {
+		return
+	}
+	next := enabled && c.onTapped != nil
+	if c.interactive == next {
+		return
+	}
+	c.interactive = next
+	if !next {
+		c.hovered = false
+	}
+	c.Refresh()
 }
 
 // SetState updates text and tone together, refreshing only when changed.
@@ -216,7 +251,7 @@ func (c *StatusChip) Tapped(_ *fyne.PointEvent) {
 }
 
 func (c *StatusChip) MouseIn(_ *desktop.MouseEvent) {
-	if c.onTapped == nil || c.hovered {
+	if !c.interactive || c.hovered {
 		return
 	}
 	c.hovered = true
@@ -266,21 +301,35 @@ func (r *statusChipRenderer) MinSize() fyne.Size {
 	if r.chip.tone == StatusChipPlain {
 		horiz = 0
 	}
-	return fyne.NewSize(measured.Width+horiz*2, measured.Height+statusChipVertPad*2)
+	width := measured.Width + horiz*2
+	if r.chip.maxWidth > 0 && width > r.chip.maxWidth {
+		width = r.chip.maxWidth
+	}
+	return fyne.NewSize(width, measured.Height+statusChipVertPad*2)
 }
 
 func (r *statusChipRenderer) Layout(size fyne.Size) {
 	r.chip.background.Move(fyne.NewPos(0, 0))
 	r.chip.background.Resize(size)
 
-	labelMin := r.chip.label.MinSize()
 	horiz := statusChipHorizPad
 	if r.chip.tone == StatusChipPlain {
 		horiz = 0
 	}
+	avail := max(0, size.Width-horiz*2)
+	display := r.chip.text
+	if size.Width > 0 {
+		display = truncateBadgeText(r.chip.text, avail, r.chip.label.TextSize, r.chip.label.TextStyle)
+	}
+	if r.chip.label.Text != display {
+		r.chip.label.Text = display
+		r.chip.label.Refresh()
+	}
+
+	labelMin := r.chip.label.MinSize()
 	y := (size.Height - labelMin.Height) / 2
 	r.chip.label.Move(fyne.NewPos(horiz, y))
-	r.chip.label.Resize(fyne.NewSize(max(0, size.Width-horiz*2), labelMin.Height))
+	r.chip.label.Resize(fyne.NewSize(avail, labelMin.Height))
 }
 
 func (r *statusChipRenderer) Refresh() {
@@ -312,10 +361,22 @@ func (r *statusChipRenderer) applyTheme() {
 
 	switch r.chip.tone {
 	case StatusChipAccent:
-		r.chip.background.FillColor = th.Color(theme.ColorNameSelection, variant)
-		r.chip.background.StrokeColor = th.Color(theme.ColorNamePrimary, variant)
-		r.chip.background.StrokeWidth = 1
-		r.chip.label.Color = th.Color(theme.ColorNameForeground, variant)
+		if r.chip.hovered {
+			r.chip.background.FillColor = th.Color(theme.ColorNamePrimary, variant)
+			r.chip.background.StrokeColor = th.Color(theme.ColorNamePrimary, variant)
+			r.chip.background.StrokeWidth = 1
+			r.chip.label.Color = th.Color(theme.ColorNameForegroundOnPrimary, variant)
+		} else {
+			r.chip.background.FillColor = th.Color(theme.ColorNameSelection, variant)
+			if r.chip.interactive {
+				r.chip.background.StrokeColor = th.Color(theme.ColorNamePrimary, variant)
+				r.chip.background.StrokeWidth = 1
+			} else {
+				r.chip.background.StrokeColor = color.Transparent
+				r.chip.background.StrokeWidth = 0
+			}
+			r.chip.label.Color = th.Color(theme.ColorNameForeground, variant)
+		}
 		r.chip.label.TextStyle = fyne.TextStyle{Monospace: true}
 	case StatusChipError:
 		r.chip.background.FillColor = th.Color(theme.ColorNameOverlayBackground, variant)

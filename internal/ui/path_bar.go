@@ -27,12 +27,13 @@ const (
 type PathBar struct {
 	widget.BaseWidget
 
-	path       string
-	badge      string
-	parentPart string
-	leafPart   string
-	hovered    bool
-	onTapped   func()
+	path        string
+	badge       string
+	parentPart  string
+	leafPart    string
+	interactive bool
+	hovered     bool
+	onTapped    func()
 
 	background *canvas.Rectangle
 	badgeBg    *canvas.Rectangle
@@ -44,12 +45,13 @@ type PathBar struct {
 // NewPathBar creates an inset path display bar.
 func NewPathBar(initialPath string, onTapped func()) *PathBar {
 	p := &PathBar{
-		onTapped:   onTapped,
-		background: canvas.NewRectangle(color.Transparent),
-		badgeBg:    canvas.NewRectangle(color.Transparent),
-		badgeText:  canvas.NewText("", color.Transparent),
-		parentText: canvas.NewText("", color.Transparent),
-		leafText:   canvas.NewText("", color.Transparent),
+		interactive: onTapped != nil,
+		onTapped:    onTapped,
+		background:  canvas.NewRectangle(color.Transparent),
+		badgeBg:     canvas.NewRectangle(color.Transparent),
+		badgeText:   canvas.NewText("", color.Transparent),
+		parentText:  canvas.NewText("", color.Transparent),
+		leafText:    canvas.NewText("", color.Transparent),
 	}
 	p.badgeText.TextStyle = fyne.TextStyle{Monospace: true}
 	p.badgeText.Alignment = fyne.TextAlignCenter
@@ -83,6 +85,28 @@ func (p *PathBar) SetOnTapped(onTapped func()) {
 		return
 	}
 	p.onTapped = onTapped
+	p.interactive = onTapped != nil
+	if !p.interactive && p.hovered {
+		p.hovered = false
+		p.Refresh()
+	}
+}
+
+// SetInteractive enables or disables hover affordances (for example while a
+// cached directory listing restricts navigation-only mode).
+func (p *PathBar) SetInteractive(enabled bool) {
+	if p == nil {
+		return
+	}
+	next := enabled && p.onTapped != nil
+	if p.interactive == next {
+		return
+	}
+	p.interactive = next
+	if !next && p.hovered {
+		p.hovered = false
+		p.Refresh()
+	}
 }
 
 func (p *PathBar) applyPathParts(path string) {
@@ -99,7 +123,7 @@ func (p *PathBar) Tapped(_ *fyne.PointEvent) {
 }
 
 func (p *PathBar) MouseIn(_ *desktop.MouseEvent) {
-	if p.onTapped == nil || p.hovered {
+	if !p.interactive || p.hovered {
 		return
 	}
 	p.hovered = true
@@ -285,22 +309,18 @@ func splitDisplayPath(path string) (parent, leaf string) {
 		return "", ""
 	}
 
-	if _, inner, ok := fileinfo.SplitArchivePath(path); ok {
-		if idx := strings.LastIndex(path, "!/"); idx >= 0 {
-			if inner == "." || strings.TrimRight(path[idx+2:], "/\\") == "" {
-				// Highlight the archive filename plus "!/" at the archive root.
-				outerParent, outerLeaf := splitStandardPath(path[:idx])
-				return outerParent, outerLeaf + path[idx:]
-			}
-			after := path[idx+2:]
-			trimmedAfter := strings.TrimRight(after, "/\\")
-			lastSep := strings.LastIndexAny(trimmedAfter, "/\\")
-			if lastSep < 0 {
-				return path[:idx+2], after
-			}
-			splitAt := idx + 2 + lastSep + 1
-			return path[:splitAt], path[splitAt:]
+	if archiveFile, inner, ok := fileinfo.SplitArchivePath(path); ok {
+		if inner == "." {
+			// Highlight the decoded archive filename plus "!/" at the archive root.
+			outerParent, outerLeaf := splitStandardPath(archiveFile)
+			return outerParent, outerLeaf + "!/"
 		}
+		trimmedInner := strings.TrimRight(inner, "/\\")
+		lastSep := strings.LastIndexAny(trimmedInner, "/\\")
+		if lastSep < 0 {
+			return archiveFile + "!/", trimmedInner
+		}
+		return archiveFile + "!/" + trimmedInner[:lastSep+1], trimmedInner[lastSep+1:]
 	}
 
 	// SMB root like smb://server/share or smb://server/share/

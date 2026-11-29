@@ -113,11 +113,19 @@ func (fm *FileManager) setupUI() {
 	fm.headerBar.SetAccentActive(fm.windowActive)
 	// Subscribe to job updates to update indicator
 	fm.jobsUnsub = fm.jobManager().Subscribe(func() { fyne.Do(fm.onJobsUpdated) })
+	listArea := container.NewMax(
+		fm.fileList,
+		container.NewBorder(
+			fm.searchOverlay.GetContainer(), // Overlay at top of file list, keeping header and path visible
+			nil, nil, nil,
+			nil,
+		),
+	)
 	mainContent := container.NewBorder(
 		fm.headerBar,
 		fm.footerBar,
 		nil, nil,
-		fm.fileList,
+		listArea,
 	)
 	fm.windowHighlight = ui.NewHighlightFrame(fm.customTheme)
 
@@ -125,14 +133,9 @@ func (fm *FileManager) setupUI() {
 	// leaves stable room beside the list scrollbar when no highlight is active.
 	highlightedMainContent := fm.windowHighlight.WrapContent(mainContent)
 
-	// Stack main content with overlays on top (search, busy)
+	// Stack main content with highest-priority busy overlay on top
 	content := container.NewMax(
 		highlightedMainContent,
-		container.NewBorder(
-			fm.searchOverlay.GetContainer(), // Top overlay
-			nil, nil, nil,
-			nil, // Center is empty, overlay is at top
-		),
 		fm.busy.GetContainer(), // Highest overlay to block interactions
 	)
 

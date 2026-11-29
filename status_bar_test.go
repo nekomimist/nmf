@@ -402,13 +402,29 @@ func TestMainStatusBarHighlightsMarksFilterSortAndNotice(t *testing.T) {
 	}
 
 	fm.statusNotice = "Path not found"
+	heightBeforeNotice := bar.container.MinSize().Height
 	fm.updateStatusBar()
 	if !bar.noticeRow.Visible() || bar.statsRow.Visible() {
 		t.Fatalf("notice mode visibility = (notice=%t, stats=%t), want (true, false)", bar.noticeRow.Visible(), bar.statsRow.Visible())
+	}
+	if got := bar.container.MinSize().Height; got != heightBeforeNotice {
+		t.Fatalf("status bar height in notice mode = %v, want unchanged %v", got, heightBeforeNotice)
 	}
 
 	fm.clearStatusNotice()
 	if bar.noticeRow.Visible() || !bar.statsRow.Visible() {
 		t.Fatalf("restored visibility = (notice=%t, stats=%t), want (false, true)", bar.noticeRow.Visible(), bar.statsRow.Visible())
+	}
+	if got := bar.container.MinSize().Height; got != heightBeforeNotice {
+		t.Fatalf("status bar height after clearing notice = %v, want unchanged %v", got, heightBeforeNotice)
+	}
+
+	longPattern := strings.Repeat("*.very-long-segment-", 12) + ".go"
+	if _, _, err := fm.browserModel().ApplyFilter(&config.FilterEntry{Pattern: longPattern}); err != nil {
+		t.Fatalf("ApplyFilter(long) failed: %v", err)
+	}
+	fm.updateStatusBar()
+	if got := bar.filterChip.MinSize().Width; got > filterChipMaxWidth {
+		t.Fatalf("long filter chip min width = %v, want capped <= %v", got, filterChipMaxWidth)
 	}
 }

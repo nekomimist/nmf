@@ -24,6 +24,8 @@ func TestSplitDisplayPath(t *testing.T) {
 		{name: "smb share root", path: "smb://fileserver/share", wantParent: "smb://fileserver/", wantLeaf: "share"},
 		{name: "archive root", path: "/tmp/bundle.zip!/", wantParent: "/tmp/", wantLeaf: "bundle.zip!/"},
 		{name: "archive nested", path: "/tmp/bundle.zip!/src/ui", wantParent: "/tmp/bundle.zip!/src/", wantLeaf: "ui"},
+		{name: "explicit archive root", path: "nmf-archive:%2Ftmp%2Fbundle.bin!/", wantParent: "/tmp/", wantLeaf: "bundle.bin!/"},
+		{name: "explicit archive nested", path: "nmf-archive:%2Ftmp%2Fbundle.bin!/src/ui", wantParent: "/tmp/bundle.bin!/src/", wantLeaf: "ui"},
 	}
 
 	for _, tt := range tests {
@@ -123,5 +125,31 @@ func TestStatusChipTogglesToneAndTap(t *testing.T) {
 	chip.SetState("Mark: 2 (4.0 KB)", StatusChipAccent)
 	if chip.Text() != "Mark: 2 (4.0 KB)" || chip.Tone() != StatusChipAccent {
 		t.Fatalf("chip state = (%q, %v), want accent mark state", chip.Text(), chip.Tone())
+	}
+
+	passive := NewStatusChip("Mark: 1", StatusChipAccent, nil)
+	passive.Refresh()
+	if passive.background.StrokeWidth != 0 {
+		t.Fatalf("passive accent chip stroke width = %v, want 0", passive.background.StrokeWidth)
+	}
+
+	capped := NewStatusChip("Filter: **/*.{ts,tsx,js,jsx,mjs,cjs,json,yaml}", StatusChipAccent, func() {})
+	capped.SetMaxWidth(140)
+	if got := capped.MinSize().Width; got > 140 {
+		t.Fatalf("capped chip min width = %v, want <= 140", got)
+	}
+	capped.Resize(fyne.NewSize(140, capped.MinSize().Height))
+	if !strings.HasSuffix(capped.label.Text, "...") {
+		t.Fatalf("capped chip rendered text = %q, want ellipsis truncation", capped.label.Text)
+	}
+
+	baseFill := capped.background.FillColor
+	capped.MouseIn(nil)
+	if capped.background.FillColor == baseFill {
+		t.Fatal("interactive accent chip should visually respond to hover")
+	}
+	capped.SetInteractive(false)
+	if capped.hovered || capped.background.FillColor != baseFill {
+		t.Fatal("disabling interactivity should clear hover state")
 	}
 }

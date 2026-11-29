@@ -33,8 +33,11 @@ func (fm *FileManager) onJobsUpdated() {
 
 func jobsButtonLabel(summary jobs.Summary) string {
 	remaining := summary.Pending + summary.Running
-	if summary.HasUnacknowledgedFailure && remaining <= 0 {
-		return "Jobs (!)"
+	if summary.HasUnacknowledgedFailure {
+		if remaining <= 0 {
+			return "Jobs (!)"
+		}
+		return fmt.Sprintf("Jobs (%d!)", remaining)
 	}
 	return jobsButtonText(remaining)
 }
