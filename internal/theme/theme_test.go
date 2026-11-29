@@ -72,7 +72,7 @@ func TestCustomThemeAppColorOverrides(t *testing.T) {
 	}
 	customTheme := &CustomTheme{config: cfg}
 
-	if got, want := customTheme.GetCustomColor(ColorCursor), (color.RGBA{255, 255, 255, 255}); got != want {
+	if got, want := customTheme.GetCustomColor(ColorCursor), darkAppColorDefaults[ColorCursor]; got != want {
 		t.Fatalf("dark cursor = %#v, want default %#v", got, want)
 	}
 

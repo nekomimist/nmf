@@ -78,16 +78,7 @@ func (fm *FileManager) updateFileListRow(id widget.ListItemID, obj fyne.CanvasOb
 		fm.StartFileDrag(fileInfo)
 	})
 
-	if fileInfo.IsDir {
-		row.InfoLabel.SetText(fmt.Sprintf("<dir> %s %s",
-			fileInfo.Modified.Format("2006-01-02"),
-			fileInfo.Modified.Format("15:04:05")))
-	} else {
-		row.InfoLabel.SetText(fmt.Sprintf("%s %s %s",
-			fileinfo.FormatFileSize(fileInfo.Size),
-			fileInfo.Modified.Format("2006-01-02"),
-			fileInfo.Modified.Format("15:04:05")))
-	}
+	row.InfoLabel.SetText(formatFileListRowInfo(fileInfo))
 
 	currentCursorIdx := fm.GetCurrentCursorIndex()
 	isCursor := index == currentCursorIdx
@@ -105,6 +96,17 @@ func (fm *FileManager) updateFileListRow(id widget.ListItemID, obj fyne.CanvasOb
 	if isCursor {
 		fm.noteCursorItemUpdated(index)
 	}
+}
+
+func formatFileListRowInfo(fileInfo fileinfo.FileInfo) string {
+	sizeCol := "<dir>"
+	if !fileInfo.IsDir {
+		sizeCol = fileinfo.FormatFileSize(fileInfo.Size)
+	}
+	return fmt.Sprintf("%9s  %s %s",
+		sizeCol,
+		fileInfo.Modified.Format("2006-01-02"),
+		fileInfo.Modified.Format("15:04:05"))
 }
 
 func (fm *FileManager) trackFileListRow(index int, path string, row *ui.FileListRow) {

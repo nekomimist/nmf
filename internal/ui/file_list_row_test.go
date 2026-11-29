@@ -221,10 +221,10 @@ func TestFileListRowDecorationZOrder(t *testing.T) {
 	objects := renderer.Objects()
 
 	want := []fyne.CanvasObject{
-		row.content,
 		renderer.status,
 		renderer.selection,
 		renderer.cursorBackground,
+		row.content,
 		renderer.cursorTop,
 		renderer.cursorBottom,
 		renderer.cursorLeft,
@@ -237,6 +237,31 @@ func TestFileListRowDecorationZOrder(t *testing.T) {
 		if objects[i] != want[i] {
 			t.Fatalf("z-order object %d = %T, want %T", i, objects[i], want[i])
 		}
+	}
+	if row.InfoLabel.Importance != widget.LowImportance {
+		t.Fatalf("InfoLabel.Importance = %v, want LowImportance", row.InfoLabel.Importance)
+	}
+}
+
+func TestFileListRowContentLayoutAppliesSideInsetsWithoutVerticalOverhead(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	row := NewFileListRow(config.CursorStyleConfig{Type: "underline", Thickness: 2}, color.RGBA{A: 255})
+	row.Resize(fyne.NewSize(400, 24))
+
+	if got := row.Icon.Position().X; got != fileListRowSideInset {
+		t.Fatalf("icon x = %v, want side inset %v", got, fileListRowSideInset)
+	}
+	infoRight := row.InfoLabel.Position().X + row.InfoLabel.Size().Width
+	if want := float32(400) - fileListRowSideInset; infoRight != want {
+		t.Fatalf("info right edge = %v, want %v", infoRight, want)
+	}
+	if row.NameLabel.Position().X < row.Icon.Position().X+row.Icon.Size().Width+fileListRowIconGap {
+		t.Fatalf("name x = %v overlaps icon + gap", row.NameLabel.Position().X)
+	}
+	if got := row.MinSize().Height; got != max(row.Icon.MinSize().Height, max(row.NameLabel.MinSize().Height, row.InfoLabel.MinSize().Height)) {
+		t.Fatalf("row min height = %v, want child max height without extra vertical padding", got)
 	}
 }
 

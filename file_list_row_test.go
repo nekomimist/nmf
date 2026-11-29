@@ -2,6 +2,7 @@ package main
 
 import (
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
@@ -11,6 +12,26 @@ import (
 	customtheme "nmf/internal/theme"
 	"nmf/internal/ui"
 )
+
+func TestFormatFileListRowInfoAlignsSizeAndTimestampColumns(t *testing.T) {
+	ts := time.Date(2026, 11, 29, 16, 5, 9, 0, time.UTC)
+	dirInfo := formatFileListRowInfo(fileinfo.FileInfo{IsDir: true, Modified: ts})
+	smallFile := formatFileListRowInfo(fileinfo.FileInfo{Size: 42, Modified: ts})
+	largeFile := formatFileListRowInfo(fileinfo.FileInfo{Size: 1536 * 1024, Modified: ts})
+
+	if want := "    <dir>  2026-11-29 16:05:09"; dirInfo != want {
+		t.Fatalf("dir info = %q, want %q", dirInfo, want)
+	}
+	if want := "     42 B  2026-11-29 16:05:09"; smallFile != want {
+		t.Fatalf("small file info = %q, want %q", smallFile, want)
+	}
+	if want := "   1.5 MB  2026-11-29 16:05:09"; largeFile != want {
+		t.Fatalf("large file info = %q, want %q", largeFile, want)
+	}
+	if len(dirInfo) != len(smallFile) || len(smallFile) != len(largeFile) {
+		t.Fatalf("column lengths differ: dir=%d small=%d large=%d", len(dirInfo), len(smallFile), len(largeFile))
+	}
+}
 
 func TestUpdateFileListRowPreservesCursorAnchorAndDiagnostics(t *testing.T) {
 	app := test.NewApp()
