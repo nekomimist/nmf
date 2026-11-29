@@ -58,3 +58,23 @@ func TestBusyOverlayRestartsSpinnerWhenShownAgain(t *testing.T) {
 		t.Fatal("spinner should restart after showing again")
 	}
 }
+
+func TestBusyOverlayUsesCompactCenteredCard(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	overlay := NewBusyOverlay(busyOverlayTheme{})
+	overlay.Show(nil, "Loading directory...")
+	overlay.GetContainer().Resize(fyne.NewSize(1000, 600))
+
+	content := overlay.blocker.content.Objects[1].(*busyOverlayContent)
+	if content.card.StrokeWidth != busyCardBorderWidth {
+		t.Fatalf("card stroke width = %v, want %v", content.card.StrokeWidth, busyCardBorderWidth)
+	}
+	if content.card.CornerRadius <= 0 {
+		t.Fatalf("card corner radius = %v, want positive radius", content.card.CornerRadius)
+	}
+	if content.card.Size().Width > busyCardMaxWidth {
+		t.Fatalf("card width = %v, want capped at %v", content.card.Size().Width, busyCardMaxWidth)
+	}
+}

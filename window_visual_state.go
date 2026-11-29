@@ -54,6 +54,9 @@ func (fm *FileManager) setWindowActive(active bool) {
 	}
 	debugPrint("FileManager: window active change active=%t focused=%s path=%s", active, focusedObjectLabel(fm.window), fm.GetCurrentPath())
 	fm.windowActive = active
+	if fm.headerBar != nil {
+		fm.headerBar.SetAccentActive(active)
+	}
 	if active {
 		bringFileManagerWindowsToFront(fm.runtime)
 	}

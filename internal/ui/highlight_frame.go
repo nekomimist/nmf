@@ -13,8 +13,8 @@ import (
 )
 
 const (
-	highlightFrameStrokeWidth       float32 = 4
-	highlightFrameContentInset      float32 = 4
+	highlightFrameStrokeWidth       float32 = 2
+	highlightFrameContentInset      float32 = 2
 	dialogHighlightFrameStrokeWidth float32 = 2
 )
 

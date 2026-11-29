@@ -97,9 +97,9 @@ func (fm *FileManager) setupUI() {
 	)
 	toolbar := widget.NewToolbar(toolbarItems...)
 
-	// Jobs button on the right
+	// Jobs button on the right (flat while idle; highlighted when active or failed)
 	fm.jobsButton = widget.NewButton("Jobs", fm.mainScreenPointerCommand(keymanager.CommandJobsShow, fm.ShowJobsDialog))
-	fm.jobsButton.Importance = widget.MediumImportance
+	fm.jobsButton.Importance = widget.LowImportance
 
 	// Layout with search overlay
 	// Top row: toolbar on left, Jobs button on right with compact chrome padding
@@ -110,6 +110,7 @@ func (fm *FileManager) setupUI() {
 		container.New(layout.NewCustomPaddedLayout(2, 0, 0, 0), fm.pathDisplay),
 	)
 	fm.headerBar = ui.NewChromeBar(headerContent, ui.ChromeBarDividerBottom, 3, 4, 6, 6)
+	fm.headerBar.SetAccentActive(fm.windowActive)
 	// Subscribe to job updates to update indicator
 	fm.jobsUnsub = fm.jobManager().Subscribe(func() { fyne.Do(fm.onJobsUpdated) })
 	mainContent := container.NewBorder(

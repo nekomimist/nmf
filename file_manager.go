@@ -87,10 +87,8 @@ type FileManager struct {
 	fileListRowAssignments map[*ui.FileListRow]fileListRowAssignment
 
 	// Jobs indicator
-	jobsButton    *widget.Button
-	jobsBlinking  bool
-	jobsBlinkStop chan struct{}
-	jobsUnsub     func()
+	jobsButton *widget.Button
+	jobsUnsub  func()
 
 	// Transient non-modal notice displayed in the status bar.
 	statusNotice           string
