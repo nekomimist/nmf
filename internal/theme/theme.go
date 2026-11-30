@@ -41,31 +41,31 @@ var (
 	}
 
 	lightAppColorDefaults = map[string]color.RGBA{
-		ColorFileRegular:             {60, 60, 60, 255},
-		ColorFileDirectory:           {30, 100, 200, 255},
-		ColorFileSymlink:             {200, 100, 0, 255},
-		ColorFileHidden:              {120, 120, 120, 255},
-		ColorStatusAdded:             {0, 150, 0, 80},
-		ColorStatusDeleted:           {100, 100, 100, 60},
-		ColorStatusModified:          {200, 150, 0, 80},
-		ColorSelectionBackground:     {70, 120, 170, 100},
-		ColorCursor:                  {0, 0, 0, 255},
-		ColorCopyMoveOpenDestination: {30, 120, 80, 255},
+		ColorFileRegular:             {0x1f, 0x23, 0x28, 0xff},
+		ColorFileDirectory:           {0x1d, 0x4e, 0xd8, 0xff},
+		ColorFileSymlink:             {0xb4, 0x53, 0x09, 0xff},
+		ColorFileHidden:              {0x6e, 0x77, 0x81, 0xff},
+		ColorStatusAdded:             {0x16, 0xa3, 0x4a, 0x38},
+		ColorStatusDeleted:           {0x6e, 0x77, 0x81, 0x30},
+		ColorStatusModified:          {0xd9, 0x77, 0x06, 0x38},
+		ColorSelectionBackground:     {0x25, 0x63, 0xeb, 0x38},
+		ColorCursor:                  {0x1f, 0x23, 0x28, 0xff},
+		ColorCopyMoveOpenDestination: {0x0f, 0x76, 0x6e, 0xff},
 		ColorSearchOverlayBackground: {0xfb, 0xfb, 0xfc, 0xff},
 		ColorSearchOverlayForeground: {0x1f, 0x23, 0x28, 0xff},
 		ColorBusyOverlayBackground:   {0, 0, 0, 96},
 	}
 	darkAppColorDefaults = map[string]color.RGBA{
-		ColorFileRegular:             {220, 220, 220, 255},
-		ColorFileDirectory:           {135, 206, 250, 255},
-		ColorFileSymlink:             {255, 165, 0, 255},
-		ColorFileHidden:              {105, 105, 105, 255},
-		ColorStatusAdded:             {0, 200, 0, 80},
-		ColorStatusDeleted:           {128, 128, 128, 60},
-		ColorStatusModified:          {255, 200, 0, 80},
-		ColorSelectionBackground:     {100, 150, 200, 100},
-		ColorCursor:                  {255, 255, 255, 255},
-		ColorCopyMoveOpenDestination: {120, 220, 170, 255},
+		ColorFileRegular:             {0xec, 0xec, 0xef, 0xff},
+		ColorFileDirectory:           {0x60, 0xa5, 0xfa, 0xff},
+		ColorFileSymlink:             {0xf5, 0x9e, 0x0b, 0xff},
+		ColorFileHidden:              {0x8a, 0x8a, 0x96, 0xff},
+		ColorStatusAdded:             {0x22, 0xc5, 0x5e, 0x40},
+		ColorStatusDeleted:           {0x8a, 0x8a, 0x96, 0x34},
+		ColorStatusModified:          {0xf5, 0x9e, 0x0b, 0x40},
+		ColorSelectionBackground:     {0x3b, 0x82, 0xf6, 0x52},
+		ColorCursor:                  {0xec, 0xec, 0xef, 0xff},
+		ColorCopyMoveOpenDestination: {0x34, 0xd3, 0x99, 0xff},
 		ColorSearchOverlayBackground: {0x22, 0x22, 0x26, 0xff},
 		ColorSearchOverlayForeground: {0xec, 0xec, 0xef, 0xff},
 		ColorBusyOverlayBackground:   {0, 0, 0, 96},
@@ -384,43 +384,62 @@ func (t *CustomTheme) resolveConfiguredColor(value config.ThemeColorValue, varia
 const (
 	dialogInnerPadding float32 = 5
 	dialogMinPadding   float32 = 6
+	chromeInnerPadding float32 = 3
+	chromeMinPadding   float32 = 4
 )
 
 // NewDialogOverrideTheme returns a scoped theme for dialog surfaces so buttons,
 // entries, and controls keep compact inner padding while the main file list
 // retains its zero-inner-padding density.
 func NewDialogOverrideTheme(base fyne.Theme) fyne.Theme {
+	return newPaddingOverrideTheme(base, dialogInnerPadding, dialogMinPadding)
+}
+
+// NewChromeOverrideTheme returns a scoped theme for main-window chrome rows
+// (toolbar and action controls) with tighter padding than dialogs so the main
+// file list preserves vertical density.
+func NewChromeOverrideTheme(base fyne.Theme) fyne.Theme {
+	return newPaddingOverrideTheme(base, chromeInnerPadding, chromeMinPadding)
+}
+
+func newPaddingOverrideTheme(base fyne.Theme, innerPadding, minPadding float32) fyne.Theme {
 	if base == nil {
 		base = fynetheme.DefaultTheme()
 	}
-	return &dialogOverrideTheme{base: base}
+	return &paddingOverrideTheme{
+		base:         base,
+		innerPadding: innerPadding,
+		minPadding:   minPadding,
+	}
 }
 
-type dialogOverrideTheme struct {
-	base fyne.Theme
+type paddingOverrideTheme struct {
+	base         fyne.Theme
+	innerPadding float32
+	minPadding   float32
 }
 
-func (t *dialogOverrideTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
+func (t *paddingOverrideTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
 	return t.base.Color(name, variant)
 }
 
-func (t *dialogOverrideTheme) Font(style fyne.TextStyle) fyne.Resource {
+func (t *paddingOverrideTheme) Font(style fyne.TextStyle) fyne.Resource {
 	return t.base.Font(style)
 }
 
-func (t *dialogOverrideTheme) Icon(name fyne.ThemeIconName) fyne.Resource {
+func (t *paddingOverrideTheme) Icon(name fyne.ThemeIconName) fyne.Resource {
 	return t.base.Icon(name)
 }
 
-func (t *dialogOverrideTheme) Size(name fyne.ThemeSizeName) float32 {
+func (t *paddingOverrideTheme) Size(name fyne.ThemeSizeName) float32 {
 	switch name {
 	case fynetheme.SizeNameInnerPadding:
-		return dialogInnerPadding
+		return t.innerPadding
 	case fynetheme.SizeNamePadding:
-		if basePad := t.base.Size(name); basePad > dialogMinPadding {
+		if basePad := t.base.Size(name); basePad > t.minPadding {
 			return basePad
 		}
-		return dialogMinPadding
+		return t.minPadding
 	}
 	return t.base.Size(name)
 }

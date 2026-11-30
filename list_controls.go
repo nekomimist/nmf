@@ -374,6 +374,7 @@ func (fm *FileManager) ApplyFilter(entry *config.FilterEntry) {
 			debugPrint("FileManager: Error saving applied filter state: %v", err)
 		}
 	}
+	fm.dismissIncrementalSearchIfActive()
 	fm.updateStatusBar()
 
 	// Reset cursor to first item if available; refreshListAndCursor handles
@@ -399,13 +400,11 @@ func (fm *FileManager) ClearFilter() {
 		}
 	}
 
-	if fm.browserModel().ClearFilter() {
-		// Update UI
-		if fm.fileList != nil {
-			fm.fileList.Refresh()
-		}
-		fm.updateStatusBar()
+	if fm.browserModel().ClearFilter() && fm.fileList != nil {
+		fm.fileList.Refresh()
 	}
+	fm.dismissIncrementalSearchIfActive()
+	fm.updateStatusBar()
 
 	debugPrint("FileManager: Filter completely cleared, showing all %d files", fm.FileCount())
 }
@@ -431,13 +430,11 @@ func (fm *FileManager) DisableFilter() {
 		}
 	}
 
-	if fm.browserModel().ClearFilter() {
-		// Update UI
-		if fm.fileList != nil {
-			fm.fileList.Refresh()
-		}
-		fm.updateStatusBar()
+	if fm.browserModel().ClearFilter() && fm.fileList != nil {
+		fm.fileList.Refresh()
 	}
+	fm.dismissIncrementalSearchIfActive()
+	fm.updateStatusBar()
 
 	debugPrint("FileManager: Filter disabled, showing all %d files", fm.FileCount())
 }
@@ -468,24 +465,34 @@ func (fm *FileManager) ShowIncrementalSearchDialog() {
 	// Set up cancellation callback. Accept is handled by IncrementalSearchKeyHandler.
 	fm.searchOverlay.SetCancelCallback(func() {
 		debugPrint("FileManager: Incremental search cancelled")
+		fm.refreshSearchOverlayLayout()
 		// Pop the search handler and refocus main view
-		fm.keyManager.BeginOwnerTransition("search.cancelCallback", func() {
-			fm.keyManager.RemoveHandler(fm.searchToken)
-			fm.FocusFileList()
-		})
+		if fm.keyManager != nil {
+			fm.keyManager.BeginOwnerTransition("search.cancelCallback", func() {
+				fm.keyManager.RemoveHandler(fm.searchToken)
+				fm.FocusFileList()
+			})
+		}
 	})
 
 	// Push the search handler and show overlay
-	fm.searchToken = fm.keyManager.PushHandler(fm.searchHandler)
+	if fm.keyManager != nil {
+		fm.searchToken = fm.keyManager.PushHandler(fm.searchHandler)
+	}
 	fm.searchOverlay.Show(fm.window)
+	fm.refreshSearchOverlayLayout()
+	if fm.fileList != nil {
+		fm.RefreshCursor()
+	}
 }
 
 // ShowSortDialog shows the sort configuration dialog.
 func (fm *FileManager) ShowSortDialog() {
 	debugPrint("FileManager: Showing sort dialog")
 
-	// Get current sort configuration
-	currentConfig := fm.state.EffectiveSort(fm.config.UI.Sort)
+	// Initialize from this window's active sort (including temporary sorts)
+	// rather than the shared persisted default.
+	currentConfig := fm.CurrentSort()
 
 	// Create sort dialog
 	sortDialog := ui.NewSortDialog(currentConfig, fm.keyManager, debugPrint)
@@ -555,7 +562,7 @@ func (fm *FileManager) ShowPathEditDialog() {
 
 func (fm *FileManager) setPathDisplay(path string) {
 	if fm.pathDisplay != nil {
-		fm.pathDisplay.SetText(path)
+		fm.pathDisplay.SetPath(path)
 	}
 }
 
@@ -569,6 +576,7 @@ func (fm *FileManager) HideIncrementalSearchOverlay() {
 	if fm.searchOverlay != nil {
 		fm.searchOverlay.Hide()
 	}
+	fm.refreshSearchOverlayLayout()
 }
 
 // AcceptIncrementalSearchOverlay hides the search overlay after accepting a match.
@@ -576,10 +584,23 @@ func (fm *FileManager) AcceptIncrementalSearchOverlay() {
 	if fm.searchOverlay != nil {
 		fm.searchOverlay.HideAccepted()
 	}
+	fm.refreshSearchOverlayLayout()
 	fm.keyManager.BeginOwnerTransition("search.acceptCallback", func() {
 		fm.keyManager.RemoveHandler(fm.searchToken)
 		fm.FocusFileList()
 	})
+}
+
+func (fm *FileManager) refreshSearchOverlayLayout() {
+	if fm.listArea != nil {
+		fm.listArea.Refresh()
+	}
+}
+
+func (fm *FileManager) dismissIncrementalSearchIfActive() {
+	if fm.IsIncrementalSearchVisible() {
+		fm.HideIncrementalSearchOverlay()
+	}
 }
 
 // IsIncrementalSearchVisible returns whether the search overlay is visible.
@@ -714,5 +735,7 @@ func (fm *FileManager) applySort(sortConfig config.SortConfig) {
 
 	// Sorting changes row assignments even when the cursor stays at the same
 	// index (for example, on ".."). Refresh every visible row before restoring it.
+	fm.dismissIncrementalSearchIfActive()
 	fm.refreshListAndCursor()
+	fm.updateStatusBar()
 }

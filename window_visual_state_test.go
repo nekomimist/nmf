@@ -169,24 +169,28 @@ func TestWindowActivationDeactivatesOtherFileManagers(t *testing.T) {
 		runtime:      runtime,
 		window:       app.NewWindow("active"),
 		windowActive: true,
+		headerBar:    ui.NewChromeBar(widget.NewLabel("active"), ui.ChromeBarDividerBottom, 2, 2, 6, 6),
 		browser:      newTestBrowser(testBrowserOptions{path: "/active"}),
 	}
 	other := &FileManager{
 		runtime:      runtime,
 		window:       app.NewWindow("other"),
 		windowActive: true,
+		headerBar:    ui.NewChromeBar(widget.NewLabel("other"), ui.ChromeBarDividerBottom, 2, 2, 6, 6),
 		browser:      newTestBrowser(testBrowserOptions{path: "/other"}),
 	}
+	active.headerBar.SetAccentActive(true)
+	other.headerBar.SetAccentActive(true)
 	registerFileManagerWindow(active)
 	registerFileManagerWindow(other)
 
 	active.setWindowActive(true)
 
-	if !active.windowActive {
-		t.Fatal("activating window should keep it active")
+	if !active.windowActive || !active.headerBar.IsAccentActive() {
+		t.Fatal("activating window should keep it and its header accent active")
 	}
-	if other.windowActive {
-		t.Fatal("activating window should deactivate other File Managers")
+	if other.windowActive || other.headerBar.IsAccentActive() {
+		t.Fatal("activating window should deactivate other File Managers and their header accents")
 	}
 }
 

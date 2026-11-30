@@ -15,6 +15,7 @@ import (
 	"nmf/internal/config"
 	"nmf/internal/fileinfo"
 	customtheme "nmf/internal/theme"
+	"nmf/internal/ui"
 )
 
 func TestParentFallbackStatusNoticeNamesRequestedAndOpenedPaths(t *testing.T) {
@@ -283,11 +284,25 @@ func TestUpdateStatusBarUsesOverlayForDirectoryCacheState(t *testing.T) {
 	if got, want := badge.label.Text, "Cached listing — refresh failed; navigation only"; got != want {
 		t.Fatalf("stale cache status badge = %q, want %q", got, want)
 	}
+	if got, want := color.RGBAModel.Convert(badge.background.StrokeColor), color.RGBAModel.Convert(themeProvider.Color(fynetheme.ColorNameError, statusThemeVariant())); got != want {
+		t.Fatalf("stale cache badge border = %v, want error color %v", got, want)
+	}
 
 	fm.directoryListingState = directoryListingFresh
 	fm.updateStatusBar()
 	if badge.content.Visible() {
 		t.Fatal("cache status badge remains visible for a fresh listing")
+	}
+
+	// Re-showing a refreshing badge after a previous stale failure must restore
+	// the neutral border instead of retaining the error stroke.
+	fm.directoryListingState = directoryListingCachedRefreshing
+	fm.updateStatusBar()
+	if !badge.content.Visible() {
+		t.Fatal("cache status badge should become visible again when refreshing")
+	}
+	if got, want := color.RGBAModel.Convert(badge.background.StrokeColor), color.RGBAModel.Convert(themeProvider.Color(fynetheme.ColorNameInputBorder, statusThemeVariant())); got != want {
+		t.Fatalf("refreshed cache badge border after stale = %v, want neutral border %v", got, want)
 	}
 }
 
@@ -343,5 +358,101 @@ func TestDirectoryCacheStatusBadgeDelayUsesCurrentGeneration(t *testing.T) {
 	}
 	if got, want := badge.label.Text, "Cached listing — refresh failed; navigation only"; got != want {
 		t.Fatalf("stale cache badge = %q, want %q", got, want)
+	}
+}
+
+func TestMainStatusBarHighlightsMarksFilterSortAndNotice(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	themeProvider := customtheme.NewCustomTheme(config.Default(), nil)
+	statusLabel := widget.NewLabel("")
+	statusLabel.TextStyle = fyne.TextStyle{Monospace: true}
+	badge := newDirectoryCacheStatusBadge(themeProvider)
+	bar := newMainStatusBar(statusLabel, badge, themeProvider, nil, nil)
+	fm := &FileManager{
+		browser: newTestBrowser(testBrowserOptions{
+			files: []fileinfo.FileInfo{
+				{Name: "a.go", Path: "/tmp/a.go", Size: 2048},
+				{Name: "b.txt", Path: "/tmp/b.txt", Size: 1024},
+			},
+			storage:      fileinfo.StorageInfo{Free: 4096, Used: 8192, Total: 12288},
+			storageKnown: true,
+		}),
+		statusLabel:      statusLabel,
+		statusBarView:    bar,
+		cacheStatusBadge: badge,
+	}
+
+	fm.updateStatusBar()
+	if bar.markChip.Tone() != ui.StatusChipPlain || bar.markChip.Text() != "Mark: 0" {
+		t.Fatalf("unmarked chip = (%q, %v), want plain Mark: 0", bar.markChip.Text(), bar.markChip.Tone())
+	}
+	if statusLabel.Text != "" {
+		t.Fatalf("hidden notice label text during normal display = %q, want empty", statusLabel.Text)
+	}
+	if bar.entryLabel.Truncation != fyne.TextTruncateOff {
+		t.Fatalf("entryLabel truncation = %v, want TextTruncateOff so HBox allocates natural width", bar.entryLabel.Truncation)
+	}
+	bar.statsRow.Resize(fyne.NewSize(900, bar.statsRow.MinSize().Height))
+	wantEntryWidth := fyne.MeasureText(bar.entryLabel.Text, themeProvider.Size(fynetheme.SizeNameText), bar.entryLabel.TextStyle).Width
+	if got := bar.entryLabel.Size().Width; got < wantEntryWidth {
+		t.Fatalf("entryLabel allocated width = %v, want at least full text width %v", got, wantEntryWidth)
+	}
+	if bar.filterChip.Visible() {
+		t.Fatal("filter chip should stay hidden when no filter is active")
+	}
+	if got, want := bar.sortChip.Text(), "Name ↑"; got != want {
+		t.Fatalf("default sort chip = %q, want %q", got, want)
+	}
+
+	fm.browserModel().ToggleSelected("/tmp/a.go")
+	if _, _, err := fm.browserModel().ApplyFilter(&config.FilterEntry{Pattern: "*.go"}); err != nil {
+		t.Fatalf("ApplyFilter failed: %v", err)
+	}
+	fm.browserModel().ApplySort(config.SortConfig{SortBy: "modified", SortOrder: "desc", DirectoriesFirst: true})
+	fm.updateStatusBar()
+
+	if bar.markChip.Tone() != ui.StatusChipAccent || bar.markChip.Text() != "Mark: 1 (2.0 KB)" {
+		t.Fatalf("marked chip = (%q, %v), want accent Mark: 1 (2.0 KB)", bar.markChip.Text(), bar.markChip.Tone())
+	}
+	if !bar.filterChip.Visible() || bar.filterChip.Text() != "Filter: *.go" {
+		t.Fatalf("filter chip = (visible=%t, text=%q), want visible Filter: *.go", bar.filterChip.Visible(), bar.filterChip.Text())
+	}
+	if got, want := bar.sortChip.Text(), "Date ↓"; got != want {
+		t.Fatalf("updated sort chip = %q, want %q", got, want)
+	}
+
+	fm.statusNotice = "Path not found"
+	heightBeforeNotice := bar.container.MinSize().Height
+	fm.updateStatusBar()
+	if !bar.noticeRow.Visible() || bar.statsRow.Visible() {
+		t.Fatalf("notice mode visibility = (notice=%t, stats=%t), want (true, false)", bar.noticeRow.Visible(), bar.statsRow.Visible())
+	}
+	if statusLabel.Text != fm.statusNotice {
+		t.Fatalf("notice label text = %q, want %q", statusLabel.Text, fm.statusNotice)
+	}
+	if got := bar.container.MinSize().Height; got != heightBeforeNotice {
+		t.Fatalf("status bar height in notice mode = %v, want unchanged %v", got, heightBeforeNotice)
+	}
+
+	fm.clearStatusNotice()
+	if bar.noticeRow.Visible() || !bar.statsRow.Visible() {
+		t.Fatalf("restored visibility = (notice=%t, stats=%t), want (false, true)", bar.noticeRow.Visible(), bar.statsRow.Visible())
+	}
+	if statusLabel.Text != "" {
+		t.Fatalf("notice label text after clear = %q, want empty", statusLabel.Text)
+	}
+	if got := bar.container.MinSize().Height; got != heightBeforeNotice {
+		t.Fatalf("status bar height after clearing notice = %v, want unchanged %v", got, heightBeforeNotice)
+	}
+
+	longPattern := strings.Repeat("*.very-long-segment-", 12) + ".go"
+	if _, _, err := fm.browserModel().ApplyFilter(&config.FilterEntry{Pattern: longPattern}); err != nil {
+		t.Fatalf("ApplyFilter(long) failed: %v", err)
+	}
+	fm.updateStatusBar()
+	if got := bar.filterChip.MinSize().Width; got > filterChipMaxWidth {
+		t.Fatalf("long filter chip min width = %v, want capped <= %v", got, filterChipMaxWidth)
 	}
 }

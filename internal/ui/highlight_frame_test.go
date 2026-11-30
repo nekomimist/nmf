@@ -63,7 +63,7 @@ func TestHighlightFrameWrapContentReservesFixedInset(t *testing.T) {
 	if got, want := content.Position(), fyne.NewPos(highlightFrameContentInset, highlightFrameContentInset); got != want {
 		t.Fatalf("content position = %v, want %v", got, want)
 	}
-	if got, want := content.Size(), fyne.NewSize(92, 72); got != want {
+	if got, want := content.Size(), fyne.NewSize(100-highlightFrameContentInset*2, 80-highlightFrameContentInset*2); got != want {
 		t.Fatalf("content size = %v, want %v", got, want)
 	}
 	if got := frame.Position(); got != fyne.NewPos(0, 0) {

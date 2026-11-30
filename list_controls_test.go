@@ -14,7 +14,9 @@ import (
 
 	"nmf/internal/config"
 	"nmf/internal/fileinfo"
+	"nmf/internal/keymanager"
 	customtheme "nmf/internal/theme"
+	"nmf/internal/ui"
 )
 
 func TestApplyTemporarySortRefreshesVisibleRows(t *testing.T) {
@@ -551,5 +553,200 @@ func TestWindowsRestoreAndToggleTheirOwnFilter(t *testing.T) {
 	}
 	if b.browser.Filter() != nil || b.FileCount() != 2 {
 		t.Fatalf("B changed: %v", b.GetFiles())
+	}
+}
+
+func TestApplyFilterDismissesActiveIncrementalSearch(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	km := keymanager.NewKeyManager(func(string, ...interface{}) {})
+	themeProvider := customtheme.NewCustomTheme(config.Default(), nil)
+	fm := &FileManager{
+		browser: newTestBrowser(testBrowserOptions{files: []fileinfo.FileInfo{
+			{Name: "alpha.go", Path: "/tmp/alpha.go"},
+			{Name: "beta.txt", Path: "/tmp/beta.txt"},
+		}}),
+		fileList: widget.NewList(
+			func() int { return 0 },
+			func() fyne.CanvasObject { return widget.NewLabel("") },
+			func(widget.ListItemID, fyne.CanvasObject) {},
+		),
+		config:        config.Default(),
+		state:         &config.State{},
+		keyManager:    km,
+		searchOverlay: ui.NewIncrementalSearchOverlay(nil, km, themeProvider, func(string, ...interface{}) {}),
+	}
+	fm.searchHandler = keymanager.NewIncrementalSearchKeyHandler(fm, func(string, ...interface{}) {})
+
+	fm.ApplyFilter(&config.FilterEntry{Pattern: "*.go"})
+	fm.ShowIncrementalSearchDialog()
+	fm.AddSearchCharacter('a')
+	if match := fm.GetCurrentSearchMatch(); match == nil || match.Name != "alpha.go" {
+		t.Fatalf("search match before filter change = %+v, want alpha.go", match)
+	}
+
+	fm.ApplyFilter(&config.FilterEntry{Pattern: "*.txt"})
+	if fm.IsIncrementalSearchVisible() {
+		t.Fatal("incremental search should close when ApplyFilter replaces the listing")
+	}
+	if match := fm.GetCurrentSearchMatch(); match != nil {
+		t.Fatalf("stale search match survived filter change: %+v", match)
+	}
+}
+
+func TestClearAndDisableFilterHideChipOnEmptyRoot(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	themeProvider := customtheme.NewCustomTheme(config.Default(), nil)
+	statusLabel := widget.NewLabel("")
+	bar := newMainStatusBar(statusLabel, newDirectoryCacheStatusBadge(themeProvider), themeProvider, nil, nil)
+	fm := &FileManager{
+		browser: newTestBrowser(testBrowserOptions{files: nil}),
+		fileList: widget.NewList(
+			func() int { return 0 },
+			func() fyne.CanvasObject { return widget.NewLabel("") },
+			func(widget.ListItemID, fyne.CanvasObject) {},
+		),
+		config:        config.Default(),
+		state:         &config.State{},
+		statusLabel:   statusLabel,
+		statusBarView: bar,
+	}
+
+	fm.ApplyFilter(&config.FilterEntry{Pattern: "*.log"})
+	if !bar.filterChip.Visible() || bar.filterChip.Text() != "Filter: *.log" {
+		t.Fatalf("filter chip after apply = (visible=%t, text=%q), want visible Filter: *.log", bar.filterChip.Visible(), bar.filterChip.Text())
+	}
+
+	fm.ClearFilter()
+	if bar.filterChip.Visible() {
+		t.Fatal("ClearFilter on an empty root should hide the filter chip")
+	}
+
+	fm.ApplyFilter(&config.FilterEntry{Pattern: "*.log"})
+	if !bar.filterChip.Visible() {
+		t.Fatal("filter chip should reappear before DisableFilter")
+	}
+	fm.DisableFilter()
+	if bar.filterChip.Visible() {
+		t.Fatal("DisableFilter on an empty root should hide the filter chip")
+	}
+}
+
+func TestShowSortDialogInitializesFromCurrentWindowSort(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	savedSort := config.SortConfig{SortBy: "name", SortOrder: "asc", DirectoriesFirst: true}
+	tempSort := config.SortConfig{SortBy: "size", SortOrder: "desc", DirectoriesFirst: true}
+	km := keymanager.NewKeyManager(func(string, ...interface{}) {})
+	win := app.NewWindow("sort test")
+	defer win.Close()
+
+	fm := &FileManager{
+		window: win,
+		browser: newTestBrowser(testBrowserOptions{
+			files: []fileinfo.FileInfo{
+				{Name: "small.txt", Path: "/tmp/small.txt", Size: 10},
+				{Name: "large.txt", Path: "/tmp/large.txt", Size: 100},
+			},
+			sort: savedSort,
+		}),
+		fileList: widget.NewList(
+			func() int { return 0 },
+			func() fyne.CanvasObject { return widget.NewLabel("") },
+			func(widget.ListItemID, fyne.CanvasObject) {},
+		),
+		config:     config.Default(),
+		state:      &config.State{Sort: &savedSort},
+		keyManager: km,
+	}
+
+	fm.ApplyTemporarySort(tempSort)
+	if got := fm.CurrentSort(); got != tempSort {
+		t.Fatalf("temporary sort = %+v, want %+v", got, tempSort)
+	}
+
+	fm.ShowSortDialog()
+	km.HandleKeyDown(&fyne.KeyEvent{Name: fyne.KeyReturn})
+	km.HandleTypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
+
+	if got := fm.CurrentSort(); got != tempSort {
+		t.Fatalf("sort after confirming ShowSortDialog unchanged = %+v, want %+v", got, tempSort)
+	}
+}
+
+func TestDirectoryNavigationDismissesActiveIncrementalSearchAndRestoresListInput(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	km := keymanager.NewKeyManager(func(string, ...interface{}) {})
+	themeProvider := customtheme.NewCustomTheme(config.Default(), nil)
+	sortCfg := config.SortConfig{SortBy: "name", SortOrder: "asc", DirectoriesFirst: true}
+	fm := &FileManager{
+		browser: newTestBrowser(testBrowserOptions{
+			path: "/tmp/first",
+			files: []fileinfo.FileInfo{
+				{Name: "alpha.go", Path: "/tmp/first/alpha.go"},
+			},
+			sort: sortCfg,
+		}),
+		fileList: widget.NewList(
+			func() int { return 0 },
+			func() fyne.CanvasObject { return widget.NewLabel("") },
+			func(widget.ListItemID, fyne.CanvasObject) {},
+		),
+		config:        config.Default(),
+		state:         directoryLoadingTestState(),
+		keyManager:    km,
+		searchOverlay: ui.NewIncrementalSearchOverlay(nil, km, themeProvider, func(string, ...interface{}) {}),
+	}
+	mainHandler := keymanager.NewMainScreenKeyHandler(
+		newMainScreenDependencies(fm),
+		func(string, ...interface{}) {},
+		nil,
+	)
+	mainHandler.SetTransitionGate(km.BeginOwnerTransition)
+	km.PushHandler(mainHandler)
+	fm.searchHandler = keymanager.NewIncrementalSearchKeyHandler(fm, func(string, ...interface{}) {})
+	fm.searchHandler.SetTransitionGate(km.BeginOwnerTransition)
+
+	fm.ShowIncrementalSearchDialog()
+	fm.AddSearchCharacter('a')
+	fm.AddSearchCharacter('l')
+	if match := fm.GetCurrentSearchMatch(); match == nil || match.Name != "alpha.go" {
+		t.Fatalf("search match before navigation = %+v, want alpha.go", match)
+	}
+
+	fm.applyDirectoryListing(
+		"/tmp/second",
+		[]fileinfo.FileInfo{
+			{Name: "different.bin", Path: "/tmp/second/different.bin"},
+			{Name: "second.bin", Path: "/tmp/second/second.bin"},
+		},
+		fileinfo.StorageInfo{},
+		false,
+		sortCfg,
+		"/tmp/first",
+		nil,
+		"",
+	)
+
+	if fm.IsIncrementalSearchVisible() {
+		t.Fatal("incremental search should be dismissed when directory listing is replaced")
+	}
+	if match := fm.GetCurrentSearchMatch(); match != nil {
+		t.Fatalf("stale search match survived directory navigation: %+v", match)
+	}
+	if got := fm.GetCurrentCursorIndex(); got != 0 {
+		t.Fatalf("initial cursor index in new directory = %d, want 0", got)
+	}
+
+	km.HandleKeyDown(&fyne.KeyEvent{Name: fyne.KeyDown})
+	km.HandleTypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
+	if got := fm.GetCurrentCursorIndex(); got != 1 {
+		t.Fatalf("cursor index after Down key = %d, want 1 (file list should own keyboard input)", got)
 	}
 }

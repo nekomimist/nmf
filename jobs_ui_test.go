@@ -9,6 +9,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"nmf/internal/config"
+	"nmf/internal/jobs"
 	"nmf/internal/ui"
 )
 
@@ -71,27 +72,52 @@ func TestBuildDestinationCandidatesIncludesHistoryTimestampsForOpenPaths(t *test
 	}
 }
 
-func TestJobsBlinkQueuedUpdateHonorsLifecycle(t *testing.T) {
-	app := test.NewApp()
-	defer app.Quit()
-	for _, state := range []string{"active", "closed", "stopped"} {
-		t.Run(state, func(t *testing.T) {
-			fm := &FileManager{jobsButton: widget.NewButton("Jobs", nil)}
-			fm.jobsButton.Importance = widget.HighImportance
-			stop := make(chan struct{})
-			queued := fm.jobsBlinkUpdate(stop, false)
-			want := widget.HighImportance
-			switch state {
-			case "active":
-				want = widget.MediumImportance
-			case "closed":
-				fm.closed = true
-			case "stopped":
-				close(stop)
+func TestJobsButtonLabelAndImportance(t *testing.T) {
+	tests := []struct {
+		name           string
+		summary        jobs.Summary
+		wantLabel      string
+		wantImportance widget.Importance
+	}{
+		{
+			name:           "idle",
+			summary:        jobs.Summary{},
+			wantLabel:      "Jobs",
+			wantImportance: widget.LowImportance,
+		},
+		{
+			name:           "running",
+			summary:        jobs.Summary{Running: 1},
+			wantLabel:      "Jobs (1)",
+			wantImportance: widget.HighImportance,
+		},
+		{
+			name:           "pending",
+			summary:        jobs.Summary{Pending: 2},
+			wantLabel:      "Jobs (2)",
+			wantImportance: widget.HighImportance,
+		},
+		{
+			name:           "failure with no remaining jobs",
+			summary:        jobs.Summary{HasUnacknowledgedFailure: true},
+			wantLabel:      "Jobs (!)",
+			wantImportance: widget.DangerImportance,
+		},
+		{
+			name:           "failure with remaining jobs",
+			summary:        jobs.Summary{Running: 1, Pending: 1, HasUnacknowledgedFailure: true},
+			wantLabel:      "Jobs (2!)",
+			wantImportance: widget.DangerImportance,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := jobsButtonLabel(tt.summary); got != tt.wantLabel {
+				t.Fatalf("jobsButtonLabel(%+v) = %q, want %q", tt.summary, got, tt.wantLabel)
 			}
-			queued()
-			if got := fm.jobsButton.Importance; got != want {
-				t.Fatalf("queued blink importance = %v, want %v", got, want)
+			if got := jobsButtonImportance(tt.summary); got != tt.wantImportance {
+				t.Fatalf("jobsButtonImportance(%+v) = %v, want %v", tt.summary, got, tt.wantImportance)
 			}
 		})
 	}

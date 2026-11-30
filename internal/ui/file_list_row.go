@@ -12,7 +12,13 @@ import (
 	"nmf/internal/config"
 )
 
-const backgroundCursorAlphaScale = 0.38
+const (
+	backgroundCursorAlphaScale float32 = 0.38
+	fileListRowSideInset       float32 = 6
+	fileListRowIconGap         float32 = 6
+	fileListRowInfoGap         float32 = 8
+	fileListRowCornerRadius    float32 = 4
+)
 
 // FileListRow is the reusable visual template for a file list item.
 //
@@ -42,19 +48,61 @@ func NewFileListRow(cursorStyle config.CursorStyleConfig, nameColor color.RGBA) 
 	name := NewFileNameLabel("filename", nameColor)
 	info := widget.NewLabel("info")
 	info.TextStyle = fyne.TextStyle{Monospace: true}
-
-	textSize := fyne.CurrentApp().Settings().Theme().Size(theme.SizeNameText)
-	icon.Resize(fyne.NewSize(textSize, textSize))
+	info.Importance = widget.LowImportance
 
 	row := &FileListRow{
 		Icon:        icon,
 		NameLabel:   name,
 		InfoLabel:   info,
-		content:     container.NewBorder(nil, nil, icon, info, name),
+		content:     container.New(&fileListRowContentLayout{}, icon, name, info),
 		cursorStyle: cursorStyle,
 	}
 	row.ExtendBaseWidget(row)
 	return row
+}
+
+type fileListRowContentLayout struct{}
+
+func (fileListRowContentLayout) MinSize(objects []fyne.CanvasObject) fyne.Size {
+	if len(objects) < 3 {
+		return fyne.Size{}
+	}
+	iconMin := objects[0].MinSize()
+	nameMin := objects[1].MinSize()
+	infoMin := objects[2].MinSize()
+	width := fileListRowSideInset*2 + iconMin.Width + fileListRowIconGap + nameMin.Width + fileListRowInfoGap + infoMin.Width
+	height := max(iconMin.Height, max(nameMin.Height, infoMin.Height))
+	return fyne.NewSize(width, height)
+}
+
+func (fileListRowContentLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
+	if len(objects) < 3 {
+		return
+	}
+	icon, name, info := objects[0], objects[1], objects[2]
+	iconMin := icon.MinSize()
+	infoMin := info.MinSize()
+
+	left := fileListRowSideInset
+	right := max(left, size.Width-fileListRowSideInset)
+	availWidth := max(0, right-left)
+
+	iconW := min(iconMin.Width, availWidth)
+	iconH := min(iconMin.Height, size.Height)
+	icon.Move(fyne.NewPos(left, (size.Height-iconH)/2))
+	icon.Resize(fyne.NewSize(iconW, iconH))
+
+	afterIcon := min(right, left+iconW+fileListRowIconGap)
+	remaining := max(0, right-afterIcon)
+	infoW := min(infoMin.Width, remaining)
+	infoX := right - infoW
+	info.Move(fyne.NewPos(infoX, 0))
+	info.Resize(fyne.NewSize(infoW, size.Height))
+
+	nameEnd := max(afterIcon, infoX-fileListRowInfoGap)
+	nameW := max(0, nameEnd-afterIcon)
+	name.Move(fyne.NewPos(afterIcon, 0))
+	name.Resize(fyne.NewSize(nameW, size.Height))
 }
 
 // SetDecorations updates the row's status, selection, and cursor state.
@@ -124,15 +172,19 @@ func (r *FileListRow) CreateRenderer() fyne.WidgetRenderer {
 	renderer.status = canvas.NewRectangle(&renderer.statusFill)
 	renderer.selection = canvas.NewRectangle(&renderer.selectionFill)
 	renderer.cursorBackground = canvas.NewRectangle(&renderer.cursorBackgroundFill)
+	radius := r.selectionRadius()
+	renderer.status.CornerRadius = radius
+	renderer.selection.CornerRadius = radius
+	renderer.cursorBackground.CornerRadius = radius
 	renderer.cursorTop = canvas.NewRectangle(&renderer.cursorTopFill)
 	renderer.cursorBottom = canvas.NewRectangle(&renderer.cursorBottomFill)
 	renderer.cursorLeft = canvas.NewRectangle(&renderer.cursorLeftFill)
 	renderer.cursorRight = canvas.NewRectangle(&renderer.cursorRightFill)
 	renderer.objects = []fyne.CanvasObject{
-		r.content,
 		renderer.status,
 		renderer.selection,
 		renderer.cursorBackground,
+		r.content,
 		renderer.cursorTop,
 		renderer.cursorBottom,
 		renderer.cursorLeft,
@@ -140,6 +192,15 @@ func (r *FileListRow) CreateRenderer() fyne.WidgetRenderer {
 	}
 	renderer.applyColors(false)
 	return renderer
+}
+
+func (r *FileListRow) selectionRadius() float32 {
+	if th := r.Theme(); th != nil {
+		if radius := th.Size(theme.SizeNameSelectionRadius); radius > 0 {
+			return radius
+		}
+	}
+	return fileListRowCornerRadius
 }
 
 type fileListRowRenderer struct {
@@ -193,6 +254,10 @@ func (r *fileListRowRenderer) MinSize() fyne.Size {
 }
 
 func (r *fileListRowRenderer) Refresh() {
+	radius := r.row.selectionRadius()
+	r.status.CornerRadius = radius
+	r.selection.CornerRadius = radius
+	r.cursorBackground.CornerRadius = radius
 	r.applyColors(true)
 }
 

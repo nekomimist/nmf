@@ -72,7 +72,7 @@ func TestCustomThemeAppColorOverrides(t *testing.T) {
 	}
 	customTheme := &CustomTheme{config: cfg}
 
-	if got, want := customTheme.GetCustomColor(ColorCursor), (color.RGBA{255, 255, 255, 255}); got != want {
+	if got, want := customTheme.GetCustomColor(ColorCursor), darkAppColorDefaults[ColorCursor]; got != want {
 		t.Fatalf("dark cursor = %#v, want default %#v", got, want)
 	}
 
@@ -141,6 +141,14 @@ func TestDialogOverrideThemeRestoresCompactInnerPaddingWithoutChangingBase(t *te
 	wideDialogTheme := NewDialogOverrideTheme(&CustomTheme{config: wideCfg})
 	if got := wideDialogTheme.Size(theme.SizeNamePadding); got != 10 {
 		t.Fatalf("wide dialog padding = %v, want base padding 10", got)
+	}
+
+	chromeTheme := NewChromeOverrideTheme(base)
+	if got := chromeTheme.Size(theme.SizeNameInnerPadding); got != chromeInnerPadding {
+		t.Fatalf("chrome inner padding = %v, want %v", got, chromeInnerPadding)
+	}
+	if got := chromeTheme.Size(theme.SizeNamePadding); got != chromeMinPadding {
+		t.Fatalf("chrome padding = %v, want %v", got, chromeMinPadding)
 	}
 }
 

@@ -82,8 +82,9 @@ func (iso *IncrementalSearchOverlay) createWidgets() {
 	paddedRow := container.New(layout.NewCustomPaddedLayout(6, 6, 10, 10), row)
 
 	bar := container.NewMax(iso.background, paddedRow)
-	// Slight outer inset so the rounded 2px focus border stays fully visible.
-	iso.container = container.New(layout.NewCustomPaddedLayout(4, 0, 4, 4), bar)
+	// Slight outer inset so the rounded 2px focus border stays cleanly separated
+	// from both the header divider above and the first list row below.
+	iso.container = container.New(layout.NewCustomPaddedLayout(4, 4, 4, 4), bar)
 	iso.container.Hide() // Initially hidden
 }
 

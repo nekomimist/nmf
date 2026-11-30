@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"image/color"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
@@ -114,14 +116,25 @@ func (bo *BusyOverlay) refresh(parent fyne.Window) {
 	}
 }
 
+const (
+	busyCardMaxWidth    float32 = 380
+	busyCardMinWidth    float32 = 220
+	busyCardSidePad     float32 = 18
+	busyCardVertPad     float32 = 14
+	busyCardElementGap  float32 = 10
+	busyCardBorderWidth float32 = 1
+)
+
 type busyOverlayContent struct {
 	widget.BaseWidget
+	card    *canvas.Rectangle
 	spinner *widget.ProgressBarInfinite
 	label   *shrinkingTextLabel
 }
 
 func newBusyOverlayContent(spinner *widget.ProgressBarInfinite, label *shrinkingTextLabel) *busyOverlayContent {
 	content := &busyOverlayContent{
+		card:    canvas.NewRectangle(color.Transparent),
 		spinner: spinner,
 		label:   label,
 	}
@@ -130,52 +143,80 @@ func newBusyOverlayContent(spinner *widget.ProgressBarInfinite, label *shrinking
 }
 
 func (c *busyOverlayContent) CreateRenderer() fyne.WidgetRenderer {
-	return &busyOverlayContentRenderer{content: c}
+	r := &busyOverlayContentRenderer{content: c}
+	r.applyTheme()
+	return r
 }
 
 type busyOverlayContentRenderer struct {
 	content *busyOverlayContent
 }
 
+func (r *busyOverlayContentRenderer) applyTheme() {
+	th := r.content.Theme()
+	variant := currentThemeVariant()
+	radius := th.Size(fynetheme.SizeNamePopupRadius)
+	if radius <= 0 {
+		radius = th.Size(fynetheme.SizeNameDialogRadius)
+	}
+	if radius <= 0 {
+		radius = 8
+	}
+	r.content.card.FillColor = th.Color(fynetheme.ColorNameOverlayBackground, variant)
+	r.content.card.StrokeColor = th.Color(fynetheme.ColorNameInputBorder, variant)
+	r.content.card.StrokeWidth = busyCardBorderWidth
+	r.content.card.CornerRadius = radius
+	r.content.label.text.Color = th.Color(fynetheme.ColorNameForeground, variant)
+}
+
 func (r *busyOverlayContentRenderer) Layout(size fyne.Size) {
-	padding := fynetheme.Padding()
-	availableWidth := size.Width - padding*4
-	if availableWidth < 0 {
-		availableWidth = 0
-	}
+	outerMargin := fynetheme.Padding() * 2
+	availableWidth := max(0, size.Width-outerMargin*2)
 
-	contentWidth := fyne.Min(availableWidth, 900)
+	cardWidth := min(availableWidth, busyCardMaxWidth)
 	spinnerMin := r.content.spinner.MinSize()
-	if contentWidth < spinnerMin.Width {
-		contentWidth = fyne.Min(availableWidth, spinnerMin.Width)
+	minCardWidth := max(busyCardMinWidth, spinnerMin.Width+busyCardSidePad*2)
+	if cardWidth < minCardWidth {
+		cardWidth = min(availableWidth, minCardWidth)
 	}
 
+	innerWidth := max(0, cardWidth-busyCardSidePad*2)
 	spinnerHeight := spinnerMin.Height
 	labelHeight := r.content.label.MinSize().Height
-	totalHeight := spinnerHeight + padding + labelHeight
-	x := (size.Width - contentWidth) / 2
-	y := (size.Height - totalHeight) / 2
+	cardHeight := busyCardVertPad*2 + spinnerHeight + busyCardElementGap + labelHeight
 
-	r.content.spinner.Move(fyne.NewPos(x, y))
-	r.content.spinner.Resize(fyne.NewSize(contentWidth, spinnerHeight))
-	r.content.label.Move(fyne.NewPos(x, y+spinnerHeight+padding))
-	r.content.label.Resize(fyne.NewSize(contentWidth, labelHeight))
+	cardX := (size.Width - cardWidth) / 2
+	cardY := (size.Height - cardHeight) / 2
+
+	r.content.card.Move(fyne.NewPos(cardX, cardY))
+	r.content.card.Resize(fyne.NewSize(cardWidth, cardHeight))
+
+	innerX := cardX + busyCardSidePad
+	spinnerY := cardY + busyCardVertPad
+	r.content.spinner.Move(fyne.NewPos(innerX, spinnerY))
+	r.content.spinner.Resize(fyne.NewSize(innerWidth, spinnerHeight))
+	r.content.label.Move(fyne.NewPos(innerX, spinnerY+spinnerHeight+busyCardElementGap))
+	r.content.label.Resize(fyne.NewSize(innerWidth, labelHeight))
 }
 
 func (r *busyOverlayContentRenderer) MinSize() fyne.Size {
 	spinnerMin := r.content.spinner.MinSize()
 	labelMin := r.content.label.MinSize()
-	return fyne.NewSize(spinnerMin.Width, spinnerMin.Height+fynetheme.Padding()+labelMin.Height)
+	return fyne.NewSize(
+		spinnerMin.Width+busyCardSidePad*2,
+		busyCardVertPad*2+spinnerMin.Height+busyCardElementGap+labelMin.Height,
+	)
 }
 
 func (r *busyOverlayContentRenderer) Refresh() {
-	r.content.label.text.Color = currentAppThemeColor(fynetheme.ColorNameForeground)
+	r.applyTheme()
 	r.Layout(r.content.Size())
+	r.content.card.Refresh()
 	canvas.Refresh(r.content)
 }
 
 func (r *busyOverlayContentRenderer) Objects() []fyne.CanvasObject {
-	return []fyne.CanvasObject{r.content.spinner, r.content.label}
+	return []fyne.CanvasObject{r.content.card, r.content.spinner, r.content.label}
 }
 
 func (r *busyOverlayContentRenderer) Destroy() {}

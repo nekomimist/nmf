@@ -49,9 +49,6 @@ func (fm *FileManager) closeWindow() {
 		fm.iconSvc.Close()
 	}
 
-	// Stop blinking indicator if active
-	fm.stopJobsBlink()
-
 	// Unsubscribe from jobs updates for this window.
 	if fm.jobsUnsub != nil {
 		fm.jobsUnsub()

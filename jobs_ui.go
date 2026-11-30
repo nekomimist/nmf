@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
-	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/widget"
@@ -16,7 +15,7 @@ import (
 	"nmf/internal/ui"
 )
 
-// onJobsUpdated updates the Jobs indicator based on queue state
+// onJobsUpdated updates the Jobs indicator based on queue state.
 func (fm *FileManager) onJobsUpdated() {
 	if fm.isWindowClosed() {
 		return
@@ -27,27 +26,31 @@ func (fm *FileManager) onJobsUpdated() {
 	if fm.jobsButton == nil {
 		return
 	}
-	fm.jobsButton.SetText(jobsButtonText(summary.Pending + summary.Running))
-
-	// Visual policy:
-	// - Error or Pending: blink
-	// - Running only: highlight but no blink
-	if summary.HasUnacknowledgedFailure || summary.Pending > 0 {
-		fm.jobsButton.Importance = widget.HighImportance
-		if !fm.jobsBlinking {
-			fm.startJobsBlink()
-		}
-	} else {
-		if fm.jobsBlinking {
-			fm.stopJobsBlink()
-		}
-		if summary.Running > 0 {
-			fm.jobsButton.Importance = widget.HighImportance
-		} else {
-			fm.jobsButton.Importance = widget.MediumImportance
-		}
-	}
+	fm.jobsButton.SetText(jobsButtonLabel(summary))
+	fm.jobsButton.Importance = jobsButtonImportance(summary)
 	fm.jobsButton.Refresh()
+}
+
+func jobsButtonLabel(summary jobs.Summary) string {
+	remaining := summary.Pending + summary.Running
+	if summary.HasUnacknowledgedFailure {
+		if remaining <= 0 {
+			return "Jobs (!)"
+		}
+		return fmt.Sprintf("Jobs (%d!)", remaining)
+	}
+	return jobsButtonText(remaining)
+}
+
+func jobsButtonImportance(summary jobs.Summary) widget.Importance {
+	switch {
+	case summary.HasUnacknowledgedFailure:
+		return widget.DangerImportance
+	case summary.Pending > 0 || summary.Running > 0:
+		return widget.HighImportance
+	default:
+		return widget.LowImportance
+	}
 }
 
 func jobsButtonText(remainingJobs int) string {
@@ -55,59 +58,6 @@ func jobsButtonText(remainingJobs int) string {
 		return "Jobs"
 	}
 	return fmt.Sprintf("Jobs (%d)", remainingJobs)
-}
-
-func (fm *FileManager) startJobsBlink() {
-	if fm.jobsBlinking {
-		return
-	}
-	fm.jobsBlinking = true
-	fm.jobsBlinkStop = make(chan struct{})
-	go func(stop <-chan struct{}) {
-		ticker := time.NewTicker(600 * time.Millisecond)
-		defer ticker.Stop()
-		blinkOn := true
-		for {
-			select {
-			case <-ticker.C:
-				blinkOn = !blinkOn
-				fyne.Do(fm.jobsBlinkUpdate(stop, blinkOn))
-			case <-stop:
-				return
-			}
-		}
-	}(fm.jobsBlinkStop)
-}
-
-// jobsBlinkUpdate captures a tick for the UI queue. Lifecycle guards must run
-// when the queued update executes, since the window may close in the meantime.
-func (fm *FileManager) jobsBlinkUpdate(stop <-chan struct{}, importanceOn bool) func() {
-	return func() {
-		select {
-		case <-stop:
-			return
-		default:
-		}
-		if fm.isWindowClosed() {
-			return
-		}
-		if fm.jobsButton != nil {
-			if importanceOn {
-				fm.jobsButton.Importance = widget.HighImportance
-			} else {
-				fm.jobsButton.Importance = widget.MediumImportance
-			}
-			fm.jobsButton.Refresh()
-		}
-	}
-}
-
-func (fm *FileManager) stopJobsBlink() {
-	if !fm.jobsBlinking {
-		return
-	}
-	close(fm.jobsBlinkStop)
-	fm.jobsBlinking = false
 }
 
 // ShowCopyDialog shows the copy UI (simulation only)
