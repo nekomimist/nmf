@@ -423,6 +423,7 @@ func (fm *FileManager) loadDirectoryAsync(handle browser.DirectoryLoadHandle, pa
 // cached listing while its real read was running.
 func (fm *FileManager) applyDirectoryListing(path string, files []fileinfo.FileInfo, storage fileinfo.StorageInfo, storageKnown bool, sortCfg config.SortConfig, previousPath string, cursorNeighbors []string, preferredCursorPath string) {
 	fm.browserModel().ReplaceDirectory(path, files, storage, storageKnown, sortCfg)
+	fm.dismissIncrementalSearchIfActive()
 	fm.setPathDisplay(path)
 	loadedFiles := fm.GetFiles()
 

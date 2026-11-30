@@ -677,3 +677,76 @@ func TestShowSortDialogInitializesFromCurrentWindowSort(t *testing.T) {
 		t.Fatalf("sort after confirming ShowSortDialog unchanged = %+v, want %+v", got, tempSort)
 	}
 }
+
+func TestDirectoryNavigationDismissesActiveIncrementalSearchAndRestoresListInput(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	km := keymanager.NewKeyManager(func(string, ...interface{}) {})
+	themeProvider := customtheme.NewCustomTheme(config.Default(), nil)
+	sortCfg := config.SortConfig{SortBy: "name", SortOrder: "asc", DirectoriesFirst: true}
+	fm := &FileManager{
+		browser: newTestBrowser(testBrowserOptions{
+			path: "/tmp/first",
+			files: []fileinfo.FileInfo{
+				{Name: "alpha.go", Path: "/tmp/first/alpha.go"},
+			},
+			sort: sortCfg,
+		}),
+		fileList: widget.NewList(
+			func() int { return 0 },
+			func() fyne.CanvasObject { return widget.NewLabel("") },
+			func(widget.ListItemID, fyne.CanvasObject) {},
+		),
+		config:        config.Default(),
+		state:         directoryLoadingTestState(),
+		keyManager:    km,
+		searchOverlay: ui.NewIncrementalSearchOverlay(nil, km, themeProvider, func(string, ...interface{}) {}),
+	}
+	mainHandler := keymanager.NewMainScreenKeyHandler(
+		newMainScreenDependencies(fm),
+		func(string, ...interface{}) {},
+		nil,
+	)
+	mainHandler.SetTransitionGate(km.BeginOwnerTransition)
+	km.PushHandler(mainHandler)
+	fm.searchHandler = keymanager.NewIncrementalSearchKeyHandler(fm, func(string, ...interface{}) {})
+	fm.searchHandler.SetTransitionGate(km.BeginOwnerTransition)
+
+	fm.ShowIncrementalSearchDialog()
+	fm.AddSearchCharacter('a')
+	fm.AddSearchCharacter('l')
+	if match := fm.GetCurrentSearchMatch(); match == nil || match.Name != "alpha.go" {
+		t.Fatalf("search match before navigation = %+v, want alpha.go", match)
+	}
+
+	fm.applyDirectoryListing(
+		"/tmp/second",
+		[]fileinfo.FileInfo{
+			{Name: "different.bin", Path: "/tmp/second/different.bin"},
+			{Name: "second.bin", Path: "/tmp/second/second.bin"},
+		},
+		fileinfo.StorageInfo{},
+		false,
+		sortCfg,
+		"/tmp/first",
+		nil,
+		"",
+	)
+
+	if fm.IsIncrementalSearchVisible() {
+		t.Fatal("incremental search should be dismissed when directory listing is replaced")
+	}
+	if match := fm.GetCurrentSearchMatch(); match != nil {
+		t.Fatalf("stale search match survived directory navigation: %+v", match)
+	}
+	if got := fm.GetCurrentCursorIndex(); got != 0 {
+		t.Fatalf("initial cursor index in new directory = %d, want 0", got)
+	}
+
+	km.HandleKeyDown(&fyne.KeyEvent{Name: fyne.KeyDown})
+	km.HandleTypedKey(&fyne.KeyEvent{Name: fyne.KeyDown})
+	if got := fm.GetCurrentCursorIndex(); got != 1 {
+		t.Fatalf("cursor index after Down key = %d, want 1 (file list should own keyboard input)", got)
+	}
+}
