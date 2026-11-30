@@ -293,6 +293,17 @@ func TestUpdateStatusBarUsesOverlayForDirectoryCacheState(t *testing.T) {
 	if badge.content.Visible() {
 		t.Fatal("cache status badge remains visible for a fresh listing")
 	}
+
+	// Re-showing a refreshing badge after a previous stale failure must restore
+	// the neutral border instead of retaining the error stroke.
+	fm.directoryListingState = directoryListingCachedRefreshing
+	fm.updateStatusBar()
+	if !badge.content.Visible() {
+		t.Fatal("cache status badge should become visible again when refreshing")
+	}
+	if got, want := color.RGBAModel.Convert(badge.background.StrokeColor), color.RGBAModel.Convert(themeProvider.Color(fynetheme.ColorNameInputBorder, statusThemeVariant())); got != want {
+		t.Fatalf("refreshed cache badge border after stale = %v, want neutral border %v", got, want)
+	}
 }
 
 func TestDirectoryCacheStatusBadgeDelayUsesCurrentGeneration(t *testing.T) {
@@ -377,6 +388,17 @@ func TestMainStatusBarHighlightsMarksFilterSortAndNotice(t *testing.T) {
 	if bar.markChip.Tone() != ui.StatusChipPlain || bar.markChip.Text() != "Mark: 0" {
 		t.Fatalf("unmarked chip = (%q, %v), want plain Mark: 0", bar.markChip.Text(), bar.markChip.Tone())
 	}
+	if statusLabel.Text != "" {
+		t.Fatalf("hidden notice label text during normal display = %q, want empty", statusLabel.Text)
+	}
+	if bar.entryLabel.Truncation != fyne.TextTruncateOff {
+		t.Fatalf("entryLabel truncation = %v, want TextTruncateOff so HBox allocates natural width", bar.entryLabel.Truncation)
+	}
+	bar.statsRow.Resize(fyne.NewSize(900, bar.statsRow.MinSize().Height))
+	wantEntryWidth := fyne.MeasureText(bar.entryLabel.Text, themeProvider.Size(fynetheme.SizeNameText), bar.entryLabel.TextStyle).Width
+	if got := bar.entryLabel.Size().Width; got < wantEntryWidth {
+		t.Fatalf("entryLabel allocated width = %v, want at least full text width %v", got, wantEntryWidth)
+	}
 	if bar.filterChip.Visible() {
 		t.Fatal("filter chip should stay hidden when no filter is active")
 	}
@@ -407,6 +429,9 @@ func TestMainStatusBarHighlightsMarksFilterSortAndNotice(t *testing.T) {
 	if !bar.noticeRow.Visible() || bar.statsRow.Visible() {
 		t.Fatalf("notice mode visibility = (notice=%t, stats=%t), want (true, false)", bar.noticeRow.Visible(), bar.statsRow.Visible())
 	}
+	if statusLabel.Text != fm.statusNotice {
+		t.Fatalf("notice label text = %q, want %q", statusLabel.Text, fm.statusNotice)
+	}
 	if got := bar.container.MinSize().Height; got != heightBeforeNotice {
 		t.Fatalf("status bar height in notice mode = %v, want unchanged %v", got, heightBeforeNotice)
 	}
@@ -414,6 +439,9 @@ func TestMainStatusBarHighlightsMarksFilterSortAndNotice(t *testing.T) {
 	fm.clearStatusNotice()
 	if bar.noticeRow.Visible() || !bar.statsRow.Visible() {
 		t.Fatalf("restored visibility = (notice=%t, stats=%t), want (false, true)", bar.noticeRow.Visible(), bar.statsRow.Visible())
+	}
+	if statusLabel.Text != "" {
+		t.Fatalf("notice label text after clear = %q, want empty", statusLabel.Text)
 	}
 	if got := bar.container.MinSize().Height; got != heightBeforeNotice {
 		t.Fatalf("status bar height after clearing notice = %v, want unchanged %v", got, heightBeforeNotice)

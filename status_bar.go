@@ -144,7 +144,12 @@ func (b *directoryCacheStatusBadge) setState(text string, stale bool) {
 		return
 	}
 	if text == "" {
+		wasStale := b.stale
 		b.stale = false
+		if wasStale {
+			b.applyStrokeColor()
+			b.background.Refresh()
+		}
 		if b.content.Visible() {
 			b.content.Hide()
 			b.container.Refresh()
@@ -152,7 +157,8 @@ func (b *directoryCacheStatusBadge) setState(text string, stale bool) {
 		return
 	}
 	changed := false
-	if b.stale != stale {
+	wasVisible := b.content.Visible()
+	if b.stale != stale || !wasVisible {
 		b.stale = stale
 		b.applyStrokeColor()
 		changed = true
@@ -161,7 +167,7 @@ func (b *directoryCacheStatusBadge) setState(text string, stale bool) {
 		b.label.SetText(text)
 		changed = true
 	}
-	if !b.content.Visible() {
+	if !wasVisible {
 		b.content.Show()
 		changed = true
 	}
@@ -210,7 +216,6 @@ func newMainStatusBar(
 	entryLabel := widget.NewLabel("Entry: 0/0")
 	entryLabel.TextStyle = fyne.TextStyle{Monospace: true}
 	entryLabel.Importance = widget.LowImportance
-	entryLabel.Truncation = fyne.TextTruncateClip
 
 	filterChip := ui.NewStatusChip("", ui.StatusChipAccent, onFilterTap)
 	filterChip.SetMaxWidth(filterChipMaxWidth)
@@ -395,12 +400,14 @@ func (fm *FileManager) updateStatusBar() {
 	if fm.pathDisplay != nil {
 		fm.pathDisplay.SetInteractive(interactive)
 	}
-	if fm.statusLabel != nil {
-		fm.statusLabel.SetText(fm.statusBarText())
-	}
 	if fm.statusBarView != nil {
+		if fm.statusLabel != nil {
+			fm.statusLabel.SetText(fm.statusNotice)
+		}
 		fm.statusBarView.setInteractive(interactive)
 		fm.statusBarView.update(fm)
+	} else if fm.statusLabel != nil {
+		fm.statusLabel.SetText(fm.statusBarText())
 	}
 	if fm.cacheStatusBadge != nil {
 		text := ""
