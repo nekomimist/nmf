@@ -9,7 +9,7 @@ Windows and Linux, written in Go with [Fyne](https://fyne.io/). Everything is
 reachable from the keyboard, and the mouse works too — clicking, scrolling,
 drag and drop.
 
-![nmf main window](docs/images/main-window.png)
+![Copying files between two nmf windows in dark theme](docs/images/main-window.png)
 
 ## Status
 
@@ -108,13 +108,9 @@ there. Details and rationale live in
 
 ## More screenshots
 
-| Dark theme | Built-in viewer, Markdown pane |
+| Filtered file list (light theme) | Built-in image viewer (light theme) |
 | --- | --- |
-| ![Dark theme](docs/images/main-window-dark.png) | ![Built-in viewer](docs/images/file-viewer.png) |
-
-| Navigation history, ranked by frecency | Directory tree picker |
-| --- | --- |
-| ![Navigation history](docs/images/history-jump.png) | ![Directory tree](docs/images/tree-dialog.png) |
+| ![File list filtered to PNG images](docs/images/file-list-light.png) | ![Built-in viewer displaying a PNG image](docs/images/file-viewer.png) |
 
 ## Requirements
 
