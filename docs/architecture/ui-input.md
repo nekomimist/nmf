@@ -219,6 +219,8 @@ Long-running UI actions:
   letter has disappeared, the window clears the listing, keeps the path for
   retry, disables same-drive parent/root navigation, and allows Back, Home,
   History Jump, Edit Path, Directory Tree, and Directory Jump.
+  Selecting a cached folder on an unassigned drive from this screen preserves
+  the original retry path until the destination can be read.
   [View the unavailable-drive screen](../images/unavailable-drive.png).
   Copy/move/extract jobs require the destination root to be an existing
   directory; they never create a mistyped destination tree implicitly.

@@ -255,6 +255,11 @@ func (fm *FileManager) loadDirectoryWithNavigation(path string, allowParentFallb
 }
 
 func (fm *FileManager) displayCachedDirectory(path string, previousPath string, sortCfg config.SortConfig, cursorNeighbors []string) bool {
+	// Keep the original retry path until a real read succeeds when the
+	// requested destination is also on an unassigned drive.
+	if fm.directoryListingState == directoryListingDriveUnavailable && fileinfo.CurrentDriveLetters().MissingDrive(path) != "" {
+		return false
+	}
 	snapshot, ok := fm.ensureDirectoryCache().Get(path)
 	if !ok {
 		return false

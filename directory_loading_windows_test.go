@@ -10,6 +10,7 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 
+	"nmf/internal/browser"
 	"nmf/internal/fileinfo"
 	"nmf/internal/keymanager"
 )
@@ -80,26 +81,58 @@ func TestUnavailableDriveClearsListingAndCanRetry(t *testing.T) {
 	}
 }
 
-func TestRefreshUnassignedWindowsDrive(t *testing.T) {
-	app := test.NewApp()
-	defer app.Quit()
+func unassignedDriveRoot(t *testing.T) string {
+	t.Helper()
 	drives := fileinfo.CurrentDriveLetters()
 	for letter := 'Z'; letter >= 'A'; letter-- {
-		path := string(letter) + `:\folder`
-		if drives.MissingDrive(path) == "" {
-			continue
+		root := string(letter) + `:\`
+		if drives.MissingDrive(root) != "" {
+			return root
 		}
-		fm := newParentFallbackTestFileManager(directoryLoadingTestState())
-		fm.browser.SetPath(path)
-		fm.window = app.NewWindow("unassigned drive")
-		refresh := directoryLoadPresentation{navigation: directoryNavigation{kind: directoryNavigationRefresh}}
-		fm.loadDirectoryAsync(fm.directoryLoader.Begin(), path, path, fm.browser.Sort(), true, nil, refresh)
-		if fm.directoryListingState != directoryListingDriveUnavailable || fm.GetCurrentPath() != path || fm.window.Canvas().Overlays().Top() != nil {
-			t.Fatalf("path = %q, state = %d, overlay = %T", fm.GetCurrentPath(), fm.directoryListingState, fm.window.Canvas().Overlays().Top())
-		}
-		return
 	}
 	t.Skip("no known unassigned drive letter")
+	return ""
+}
+
+func TestRefreshUnassignedWindowsDrive(t *testing.T) {
+	path := filepath.Join(unassignedDriveRoot(t), "folder")
+	app := test.NewApp()
+	defer app.Quit()
+	fm := newParentFallbackTestFileManager(directoryLoadingTestState())
+	fm.browser.SetPath(path)
+	fm.window = app.NewWindow("unassigned drive")
+	refresh := directoryLoadPresentation{navigation: directoryNavigation{kind: directoryNavigationRefresh}}
+	fm.loadDirectoryAsync(fm.directoryLoader.Begin(), path, path, fm.browser.Sort(), true, nil, refresh)
+	if fm.directoryListingState != directoryListingDriveUnavailable || fm.GetCurrentPath() != path || fm.window.Canvas().Overlays().Top() != nil {
+		t.Fatalf("path = %q, state = %d, overlay = %T", fm.GetCurrentPath(), fm.directoryListingState, fm.window.Canvas().Overlays().Top())
+	}
+}
+
+func TestUnavailableDriveKeepsRetryPathAfterCachedParentFails(t *testing.T) {
+	parent := filepath.Join(unassignedDriveRoot(t), "Photos")
+	current := filepath.Join(parent, "Trip")
+	app := test.NewApp()
+	defer app.Quit()
+	fm := newParentFallbackTestFileManager(directoryLoadingTestState())
+	fm.window = app.NewWindow("unavailable drive")
+	fm.browser.SetPath(current)
+	fm.setDirectoryListingState(directoryListingDriveUnavailable)
+	sortCfg := fm.browser.Sort()
+	cache := fm.ensureDirectoryCache()
+	cache.Put(browser.DirectorySnapshot{Path: parent, Sort: sortCfg})
+
+	presentation := directoryLoadPresentation{previousListingState: fm.directoryListingState}
+	presentation.cacheDisplayed = fm.displayCachedDirectory(parent, current, sortCfg, nil)
+	fm.loadDirectoryAsync(fm.directoryLoader.Begin(), parent, current, sortCfg, false, nil, presentation)
+	if fm.GetCurrentPath() != current || fm.directoryListingState != directoryListingDriveUnavailable {
+		t.Fatalf("failed navigation left retry path %q and state %d, want %q and unavailable", fm.GetCurrentPath(), fm.directoryListingState, current)
+	}
+
+	available := t.TempDir()
+	cache.Put(browser.DirectorySnapshot{Path: available, Sort: sortCfg})
+	if !fm.displayCachedDirectory(available, current, sortCfg, nil) {
+		t.Fatal("cache miss for an available destination")
+	}
 }
 
 func TestHistoryBackSkipsMissingDrivesWhenDriveUnavailable(t *testing.T) {
