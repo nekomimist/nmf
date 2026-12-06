@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.1 - 2026-12-06
+
 - Preserve the color of command menu shortcuts when dimming translucent text.
 - Hide paths on unassigned Windows drive letters in History Jump and the
   Copy, Move, Extract, and Compare destination lists. Saved and pinned paths
