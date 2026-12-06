@@ -260,10 +260,10 @@ func TestConflictNameEntryResolvesLineEditThemeOverride(t *testing.T) {
 	defer w.Close()
 
 	variant := app.Settings().ThemeVariant()
-	if got := color.RGBAModel.Convert(entry.Theme().Color(fynetheme.ColorNamePrimary, variant)); got != (color.RGBA{1, 2, 3, 4}) {
+	if got := color.NRGBAModel.Convert(entry.Theme().Color(fynetheme.ColorNamePrimary, variant)); got != (color.NRGBA{1, 2, 3, 4}) {
 		t.Fatalf("entry theme primary = %#v, want line edit cursor color {1 2 3 4}", got)
 	}
-	if got := color.RGBAModel.Convert(entry.Theme().Color(fynetheme.ColorNameSelection, variant)); got != (color.RGBA{5, 6, 7, 8}) {
+	if got := color.NRGBAModel.Convert(entry.Theme().Color(fynetheme.ColorNameSelection, variant)); got != (color.NRGBA{5, 6, 7, 8}) {
 		t.Fatalf("entry theme selection = %#v, want line edit selection color {5 6 7 8}", got)
 	}
 }

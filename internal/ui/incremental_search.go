@@ -88,9 +88,9 @@ func (iso *IncrementalSearchOverlay) createWidgets() {
 	iso.container.Hide() // Initially hidden
 }
 
-func (iso *IncrementalSearchOverlay) overlayColor(name string) color.RGBA {
+func (iso *IncrementalSearchOverlay) overlayColor(name string) color.NRGBA {
 	if iso.themeProvider == nil {
-		return color.RGBA{}
+		return color.NRGBA{}
 	}
 	return iso.themeProvider.GetCustomColor(name)
 }

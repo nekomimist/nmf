@@ -156,7 +156,7 @@ func (fm *FileManager) trackedVisibleFileListRow(index int) (*ui.FileListRow, st
 func (fm *FileManager) clearTrackedCursorRows(except *ui.FileListRow) {
 	for row := range fm.fileListRowAssignments {
 		if row != except {
-			row.SetCursor(false, color.RGBA{})
+			row.SetCursor(false, color.NRGBA{})
 		}
 	}
 	if except == nil || fm.cursorAnchor.object != except {

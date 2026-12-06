@@ -18,18 +18,18 @@ func TestFileListRowKeepsFixedRendererObjectsAcrossUpdates(t *testing.T) {
 
 	row := NewFileListRow(
 		config.CursorStyleConfig{Type: "underline", Thickness: 2},
-		color.RGBA{R: 20, G: 30, B: 40, A: 255},
+		color.NRGBA{R: 20, G: 30, B: 40, A: 255},
 	)
 	renderer := test.WidgetRenderer(row).(*fileListRowRenderer)
 	before := append([]fyne.CanvasObject(nil), renderer.Objects()...)
 
-	status := color.RGBA{R: 1, G: 2, B: 3, A: 80}
+	status := color.NRGBA{R: 0x22, G: 0xc5, B: 0x5e, A: 0x40}
 	row.SetDecorations(
 		&status,
 		true,
-		color.RGBA{R: 4, G: 5, B: 6, A: 100},
+		color.NRGBA{R: 0x3b, G: 0x82, B: 0xf6, A: 0x52},
 		true,
-		color.RGBA{R: 7, G: 8, B: 9, A: 255},
+		color.NRGBA{R: 7, G: 8, B: 9, A: 255},
 	)
 	renderer.Refresh()
 
@@ -42,20 +42,20 @@ func TestFileListRowKeepsFixedRendererObjectsAcrossUpdates(t *testing.T) {
 			t.Fatalf("renderer object %d changed identity: before=%T after=%T", i, before[i], after[i])
 		}
 	}
-	if got := rgba(renderer.status.FillColor); got != status {
+	if got := nrgba(renderer.status.FillColor); got != status {
 		t.Fatalf("status color = %#v, want %#v", got, status)
 	}
-	if got, want := rgba(renderer.selection.FillColor), (color.RGBA{R: 4, G: 5, B: 6, A: 100}); got != want {
+	if got, want := nrgba(renderer.selection.FillColor), (color.NRGBA{R: 0x3b, G: 0x82, B: 0xf6, A: 0x52}); got != want {
 		t.Fatalf("selection color = %#v, want %#v", got, want)
 	}
-	if got, want := rgba(renderer.cursorBottom.FillColor), (color.RGBA{R: 7, G: 8, B: 9, A: 255}); got != want {
+	if got, want := nrgba(renderer.cursorBottom.FillColor), (color.NRGBA{R: 7, G: 8, B: 9, A: 255}); got != want {
 		t.Fatalf("underline color = %#v, want %#v", got, want)
 	}
-	if got := rgba(renderer.cursorTop.FillColor); got.A != 0 {
+	if got := nrgba(renderer.cursorTop.FillColor); got.A != 0 {
 		t.Fatalf("non-underline cursor color = %#v, want transparent", got)
 	}
 
-	row.SetDecorations(nil, false, color.RGBA{}, false, color.RGBA{})
+	row.SetDecorations(nil, false, color.NRGBA{}, false, color.NRGBA{})
 	renderer.Refresh()
 	for name, objectColor := range map[string]color.Color{
 		"status":           renderer.status.FillColor,
@@ -66,7 +66,7 @@ func TestFileListRowKeepsFixedRendererObjectsAcrossUpdates(t *testing.T) {
 		"cursorLeft":       renderer.cursorLeft.FillColor,
 		"cursorRight":      renderer.cursorRight.FillColor,
 	} {
-		if got := rgba(objectColor); got.A != 0 {
+		if got := nrgba(objectColor); got.A != 0 {
 			t.Fatalf("%s color = %#v, want transparent", name, got)
 		}
 	}
@@ -78,7 +78,7 @@ func TestFileListRowRendererLayoutTracksResize(t *testing.T) {
 
 	row := NewFileListRow(
 		config.CursorStyleConfig{Type: "border", Thickness: 3},
-		color.RGBA{A: 255},
+		color.NRGBA{A: 255},
 	)
 	renderer := test.WidgetRenderer(row).(*fileListRowRenderer)
 
@@ -117,14 +117,14 @@ func TestFileListRowCursorStyles(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
 
-	cursorColor := color.RGBA{R: 100, G: 110, B: 120, A: 200}
+	cursorColor := color.NRGBA{R: 100, G: 110, B: 120, A: 200}
 	tests := []struct {
 		name             string
 		style            string
-		wantBackground   color.RGBA
-		wantTop          color.RGBA
-		wantBottom       color.RGBA
-		wantLeftAndRight color.RGBA
+		wantBackground   color.NRGBA
+		wantTop          color.NRGBA
+		wantBottom       color.NRGBA
+		wantLeftAndRight color.NRGBA
 	}{
 		{
 			name:       "underline",
@@ -152,24 +152,24 @@ func TestFileListRowCursorStyles(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			row := NewFileListRow(config.CursorStyleConfig{Type: tt.style, Thickness: 2}, color.RGBA{A: 255})
+			row := NewFileListRow(config.CursorStyleConfig{Type: tt.style, Thickness: 2}, color.NRGBA{A: 255})
 			renderer := test.WidgetRenderer(row).(*fileListRowRenderer)
-			row.SetDecorations(nil, false, color.RGBA{}, true, cursorColor)
+			row.SetDecorations(nil, false, color.NRGBA{}, true, cursorColor)
 			renderer.Refresh()
 
-			if got := rgba(renderer.cursorBackground.FillColor); got != tt.wantBackground {
+			if got := nrgba(renderer.cursorBackground.FillColor); got != tt.wantBackground {
 				t.Fatalf("background cursor color = %#v, want %#v", got, tt.wantBackground)
 			}
-			if got := rgba(renderer.cursorTop.FillColor); got != tt.wantTop {
+			if got := nrgba(renderer.cursorTop.FillColor); got != tt.wantTop {
 				t.Fatalf("top cursor color = %#v, want %#v", got, tt.wantTop)
 			}
-			if got := rgba(renderer.cursorBottom.FillColor); got != tt.wantBottom {
+			if got := nrgba(renderer.cursorBottom.FillColor); got != tt.wantBottom {
 				t.Fatalf("bottom cursor color = %#v, want %#v", got, tt.wantBottom)
 			}
-			if got := rgba(renderer.cursorLeft.FillColor); got != tt.wantLeftAndRight {
+			if got := nrgba(renderer.cursorLeft.FillColor); got != tt.wantLeftAndRight {
 				t.Fatalf("left cursor color = %#v, want %#v", got, tt.wantLeftAndRight)
 			}
-			if got := rgba(renderer.cursorRight.FillColor); got != tt.wantLeftAndRight {
+			if got := nrgba(renderer.cursorRight.FillColor); got != tt.wantLeftAndRight {
 				t.Fatalf("right cursor color = %#v, want %#v", got, tt.wantLeftAndRight)
 			}
 		})
@@ -180,34 +180,34 @@ func TestFileListRowSetCursorPreservesOtherDecorations(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
 
-	row := NewFileListRow(config.CursorStyleConfig{Type: "underline", Thickness: 2}, color.RGBA{A: 255})
+	row := NewFileListRow(config.CursorStyleConfig{Type: "underline", Thickness: 2}, color.NRGBA{A: 255})
 	renderer := test.WidgetRenderer(row).(*fileListRowRenderer)
-	statusColor := color.RGBA{R: 10, G: 20, B: 30, A: 80}
-	selectionColor := color.RGBA{R: 40, G: 50, B: 60, A: 100}
-	cursorColor := color.RGBA{R: 70, G: 80, B: 90, A: 255}
-	row.SetDecorations(&statusColor, true, selectionColor, false, color.RGBA{})
+	statusColor := color.NRGBA{R: 10, G: 20, B: 30, A: 80}
+	selectionColor := color.NRGBA{R: 40, G: 50, B: 60, A: 100}
+	cursorColor := color.NRGBA{R: 70, G: 80, B: 90, A: 255}
+	row.SetDecorations(&statusColor, true, selectionColor, false, color.NRGBA{})
 
 	row.SetCursor(true, cursorColor)
 	renderer.Refresh()
-	if got := rgba(renderer.status.FillColor); got != statusColor {
+	if got := nrgba(renderer.status.FillColor); got != statusColor {
 		t.Fatalf("status after cursor enable = %#v, want %#v", got, statusColor)
 	}
-	if got := rgba(renderer.selection.FillColor); got != selectionColor {
+	if got := nrgba(renderer.selection.FillColor); got != selectionColor {
 		t.Fatalf("selection after cursor enable = %#v, want %#v", got, selectionColor)
 	}
-	if got := rgba(renderer.cursorBottom.FillColor); got != cursorColor {
+	if got := nrgba(renderer.cursorBottom.FillColor); got != cursorColor {
 		t.Fatalf("cursor after enable = %#v, want %#v", got, cursorColor)
 	}
 
 	row.SetCursor(false, cursorColor)
 	renderer.Refresh()
-	if got := rgba(renderer.status.FillColor); got != statusColor {
+	if got := nrgba(renderer.status.FillColor); got != statusColor {
 		t.Fatalf("status after cursor disable = %#v, want %#v", got, statusColor)
 	}
-	if got := rgba(renderer.selection.FillColor); got != selectionColor {
+	if got := nrgba(renderer.selection.FillColor); got != selectionColor {
 		t.Fatalf("selection after cursor disable = %#v, want %#v", got, selectionColor)
 	}
-	if got := rgba(renderer.cursorBottom.FillColor); got.A != 0 {
+	if got := nrgba(renderer.cursorBottom.FillColor); got.A != 0 {
 		t.Fatalf("cursor after disable = %#v, want transparent", got)
 	}
 }
@@ -216,7 +216,7 @@ func TestFileListRowDecorationZOrder(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
 
-	row := NewFileListRow(config.CursorStyleConfig{Type: "background"}, color.RGBA{A: 255})
+	row := NewFileListRow(config.CursorStyleConfig{Type: "background"}, color.NRGBA{A: 255})
 	renderer := test.WidgetRenderer(row).(*fileListRowRenderer)
 	objects := renderer.Objects()
 
@@ -247,7 +247,7 @@ func TestFileListRowContentLayoutAppliesSideInsetsWithoutVerticalOverhead(t *tes
 	app := test.NewApp()
 	defer app.Quit()
 
-	row := NewFileListRow(config.CursorStyleConfig{Type: "underline", Thickness: 2}, color.RGBA{A: 255})
+	row := NewFileListRow(config.CursorStyleConfig{Type: "underline", Thickness: 2}, color.NRGBA{A: 255})
 	row.Resize(fyne.NewSize(400, 24))
 
 	if got := row.Icon.Position().X; got != fileListRowSideInset {
@@ -265,8 +265,8 @@ func TestFileListRowContentLayoutAppliesSideInsetsWithoutVerticalOverhead(t *tes
 	}
 }
 
-func rgba(c color.Color) color.RGBA {
-	return color.RGBAModel.Convert(c).(color.RGBA)
+func nrgba(c color.Color) color.NRGBA {
+	return color.NRGBAModel.Convert(c).(color.NRGBA)
 }
 
 func BenchmarkFileListRowDecorationUpdate(b *testing.B) {
@@ -275,17 +275,17 @@ func BenchmarkFileListRowDecorationUpdate(b *testing.B) {
 
 	row := NewFileListRow(
 		config.CursorStyleConfig{Type: "underline", Thickness: 2},
-		color.RGBA{A: 255},
+		color.NRGBA{A: 255},
 	)
 	window := app.NewWindow("benchmark")
 	window.SetContent(row)
 	row.Resize(fyne.NewSize(800, 24))
-	cursorColor := color.RGBA{R: 255, G: 255, B: 255, A: 255}
+	cursorColor := color.NRGBA{R: 255, G: 255, B: 255, A: 255}
 
 	b.ReportAllocs()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		row.SetDecorations(nil, false, color.RGBA{}, i%2 == 0, cursorColor)
+		row.SetDecorations(nil, false, color.NRGBA{}, i%2 == 0, cursorColor)
 	}
 }
 
@@ -303,7 +303,7 @@ func BenchmarkFileListRowsMinSize(b *testing.B) {
 	for i := range rows {
 		rows[i] = NewFileListRow(
 			config.CursorStyleConfig{Type: "underline", Thickness: 2},
-			color.RGBA{A: 255},
+			color.NRGBA{A: 255},
 		)
 	}
 	content := container.NewVBox(rows...)
@@ -326,14 +326,14 @@ func BenchmarkFileListViewportCapture(b *testing.B) {
 		func() fyne.CanvasObject {
 			return NewFileListRow(
 				config.CursorStyleConfig{Type: "underline", Thickness: 2},
-				color.RGBA{A: 255},
+				color.NRGBA{A: 255},
 			)
 		},
 		func(id widget.ListItemID, object fyne.CanvasObject) {
 			row := object.(*FileListRow)
-			row.NameLabel.SetFile("representative-file-name.txt", color.RGBA{A: 255}, false)
+			row.NameLabel.SetFile("representative-file-name.txt", color.NRGBA{A: 255}, false)
 			row.InfoLabel.SetText("128 KiB  2026-08-29 12:34")
-			row.SetCursor(id == 10, color.RGBA{R: 255, G: 255, B: 255, A: 255})
+			row.SetCursor(id == 10, color.NRGBA{R: 255, G: 255, B: 255, A: 255})
 		},
 	)
 	window := app.NewWindow("file-list repaint benchmark")

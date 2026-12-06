@@ -6,5 +6,5 @@ import (
 
 // ThemeColorProvider provides custom theme colors
 type ThemeColorProvider interface {
-	GetCustomColor(colorType string) color.RGBA
+	GetCustomColor(colorType string) color.NRGBA
 }

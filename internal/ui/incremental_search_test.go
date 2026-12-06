@@ -14,14 +14,14 @@ import (
 
 type incrementalSearchTheme struct{}
 
-func (incrementalSearchTheme) GetCustomColor(colorType string) color.RGBA {
+func (incrementalSearchTheme) GetCustomColor(colorType string) color.NRGBA {
 	switch colorType {
 	case customtheme.ColorSearchOverlayBackground:
-		return color.RGBA{40, 40, 40, 240}
+		return color.NRGBA{40, 40, 40, 240}
 	case customtheme.ColorSearchOverlayForeground:
-		return color.RGBA{255, 255, 255, 255}
+		return color.NRGBA{255, 255, 255, 255}
 	default:
-		return color.RGBA{}
+		return color.NRGBA{}
 	}
 }
 
@@ -114,8 +114,8 @@ func TestIncrementalSearchLongMatchDoesNotExpandOverlayMinSize(t *testing.T) {
 func TestIncrementalSearchTextUsesExplicitContrastColor(t *testing.T) {
 	overlay := NewIncrementalSearchOverlay([]fileinfo.FileInfo{{Name: "alpha.txt"}}, nil, incrementalSearchTheme{}, func(string, ...interface{}) {})
 
-	got := color.RGBAModel.Convert(overlay.searchLabel.Color).(color.RGBA)
-	want := color.RGBA{255, 255, 255, 255}
+	got := color.NRGBAModel.Convert(overlay.searchLabel.Color).(color.NRGBA)
+	want := color.NRGBA{255, 255, 255, 255}
 	if got != want {
 		t.Fatalf("search text color = %#v, want explicit contrast color %#v", got, want)
 	}

@@ -17,7 +17,7 @@ func TestFileNameLabelMinSizeDoesNotUseFullNameWidth(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
 
-	label := NewFileNameLabel(strings.Repeat("a", 200)+".txt", color.RGBA{})
+	label := NewFileNameLabel(strings.Repeat("a", 200)+".txt", color.NRGBA{})
 
 	if got := label.MinSize().Width; got != 0 {
 		t.Fatalf("MinSize().Width = %v, want 0", got)
@@ -28,7 +28,7 @@ func TestFileNameLabelDisplayTextFitsAssignedWidth(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
 
-	label := NewFileNameLabel(strings.Repeat("a", 80)+".txt", color.RGBA{})
+	label := NewFileNameLabel(strings.Repeat("a", 80)+".txt", color.NRGBA{})
 	width := fyne.MeasureText("aaaaaaaa...aaaa.txt", label.text.TextSize, label.text.TextStyle).Width
 
 	got := label.displayText(width)
@@ -47,7 +47,7 @@ func TestFileNameLabelDisplayTextReturnsEmptyForNoWidth(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
 
-	label := NewFileNameLabel("file.txt", color.RGBA{})
+	label := NewFileNameLabel("file.txt", color.NRGBA{})
 
 	if got := label.displayText(0); got != "" {
 		t.Fatalf("displayText(0) = %q, want empty string", got)
@@ -60,7 +60,7 @@ func TestFileNameLabelTapForwardsMouseDownModifier(t *testing.T) {
 
 	var got fyne.KeyModifier
 	calls := 0
-	label := NewFileNameLabel("file.txt", color.RGBA{})
+	label := NewFileNameLabel("file.txt", color.NRGBA{})
 	label.SetOnTapped(func(modifier fyne.KeyModifier) {
 		got = modifier
 		calls++
@@ -87,7 +87,7 @@ func TestFileNameLabelDragSuppressesTap(t *testing.T) {
 
 	taps := 0
 	drags := 0
-	label := NewFileNameLabel("file.txt", color.RGBA{})
+	label := NewFileNameLabel("file.txt", color.NRGBA{})
 	label.SetOnTapped(func(fyne.KeyModifier) { taps++ })
 	label.SetOnDragged(func() { drags++ })
 
@@ -115,7 +115,7 @@ func TestFileNameLabelDragSuppressesTapWhenOnDraggedRefreshesCallbacks(t *testin
 
 	taps := 0
 	drags := 0
-	label := NewFileNameLabel("file.txt", color.RGBA{})
+	label := NewFileNameLabel("file.txt", color.NRGBA{})
 	bind := func() {
 		label.SetOnTapped(func(fyne.KeyModifier) { taps++ })
 		label.SetOnDragged(func() {
@@ -286,7 +286,7 @@ func TestFileRowWidgetsReportPrimaryPressChangesOnly(t *testing.T) {
 	defer app.Quit()
 
 	var labelEvents []bool
-	label := NewFileNameLabel("a.txt", color.RGBA{})
+	label := NewFileNameLabel("a.txt", color.NRGBA{})
 	label.SetOnPrimaryPressChange(func(pressed bool) {
 		labelEvents = append(labelEvents, pressed)
 	})

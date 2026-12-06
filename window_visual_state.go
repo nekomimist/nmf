@@ -13,7 +13,7 @@ type inactiveCursorTheme struct {
 	base ui.ThemeColorProvider
 }
 
-func (t inactiveCursorTheme) GetCustomColor(colorType string) color.RGBA {
+func (t inactiveCursorTheme) GetCustomColor(colorType string) color.NRGBA {
 	c := t.base.GetCustomColor(colorType)
 	if colorType == customtheme.ColorCursor {
 		c.A = uint8(float32(c.A) * inactiveCursorAlphaScale)
