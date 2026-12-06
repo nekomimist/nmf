@@ -137,7 +137,7 @@ func TestSMBLoginDialogEntriesUseLineEditThemeColors(t *testing.T) {
 					Value: &config.ThemeColorValue{RGBA: [4]uint8{1, 2, 3, 255}, IsRGBA: true},
 				},
 				customtheme.ColorLineEditSelection: {
-					Value: &config.ThemeColorValue{RGBA: [4]uint8{4, 5, 6, 255}, IsRGBA: true},
+					Value: &config.ThemeColorValue{RGBA: [4]uint8{201, 73, 36, 64}, IsRGBA: true},
 				},
 			},
 		},
@@ -164,8 +164,8 @@ func TestSMBLoginDialogEntriesUseLineEditThemeColors(t *testing.T) {
 		}
 
 		variant := app.Settings().ThemeVariant()
-		wantSelection := color.RGBAModel.Convert(appTheme.GetCustomColor(customtheme.ColorLineEditSelection))
-		if got := color.RGBAModel.Convert(entry.Theme().Color(fynetheme.ColorNameSelection, variant)); got != wantSelection {
+		wantSelection := color.NRGBA{R: 201, G: 73, B: 36, A: 64}
+		if got := color.NRGBAModel.Convert(entry.Theme().Color(fynetheme.ColorNameSelection, variant)); got != wantSelection {
 			t.Fatalf("%s selection = %#v, want %#v", name, got, wantSelection)
 		}
 	}

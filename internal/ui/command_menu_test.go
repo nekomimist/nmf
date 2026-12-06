@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image/color"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -8,6 +9,14 @@ import (
 
 	"nmf/internal/keymanager"
 )
+
+func TestShortcutTextColorDimsOnlyAlpha(t *testing.T) {
+	foreground := color.NRGBA{R: 255, G: 80, B: 32, A: 128}
+	want := color.NRGBA{R: 255, G: 80, B: 32, A: 92}
+	if got := shortcutTextColor(foreground); got != want {
+		t.Fatalf("shortcut color = %#v, want %#v", got, want)
+	}
+}
 
 func TestCommandMenuTypedRuneExecutesAcceleratorCaseInsensitive(t *testing.T) {
 	called := 0

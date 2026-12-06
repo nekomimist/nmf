@@ -427,7 +427,7 @@ func (r *commandMenuRow) CreateRenderer() fyne.WidgetRenderer {
 	variant := fyne.CurrentApp().Settings().ThemeVariant()
 	background := canvas.NewRectangle(color.Transparent)
 	label := canvas.NewText(item.label, th.Color(theme.ColorNameForeground, variant))
-	key := canvas.NewText(item.key, shortcutTextColor(th, variant))
+	key := canvas.NewText(item.key, shortcutTextColor(label.Color))
 	key.Alignment = fyne.TextAlignTrailing
 	return &commandMenuRowRenderer{
 		objects:    []fyne.CanvasObject{background, label, key},
@@ -481,14 +481,13 @@ func (r *commandMenuRowRenderer) Refresh() {
 		r.background.FillColor = color.Transparent
 	}
 	r.label.Color = th.Color(theme.ColorNameForeground, variant)
-	r.key.Color = shortcutTextColor(th, variant)
+	r.key.Color = shortcutTextColor(r.label.Color)
 	r.background.Refresh()
 	r.label.Refresh()
 	r.key.Refresh()
 	canvas.Refresh(r.row)
 }
 
-func shortcutTextColor(th fyne.Theme, variant fyne.ThemeVariant) color.Color {
-	r, g, b, a := th.Color(theme.ColorNameForeground, variant).RGBA()
-	return color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: uint8(float32(a>>8) * 0.72)}
+func shortcutTextColor(foreground color.Color) color.NRGBA {
+	return scaleAlpha(color.NRGBAModel.Convert(foreground).(color.NRGBA), 0.72)
 }
