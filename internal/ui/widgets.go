@@ -21,6 +21,7 @@ type TappableIcon struct {
 	onDragged   func()
 	dragging    bool
 	pressed     bool
+	suppressTap bool
 	pressPos    fyne.Position
 }
 
@@ -42,6 +43,10 @@ func NewTappableIcon(resource fyne.Resource, onTapped func()) *TappableIcon {
 
 // Tapped handles tap events on the icon
 func (ti *TappableIcon) Tapped(_ *fyne.PointEvent) {
+	if ti.suppressTap {
+		ti.suppressTap = false
+		return
+	}
 	if ti.onTapped != nil {
 		ti.onTapped()
 	}
@@ -54,6 +59,7 @@ func (ti *TappableIcon) MouseDown(ev *desktop.MouseEvent) {
 	}
 	ti.pressed = true
 	ti.dragging = false
+	ti.suppressTap = false
 	ti.pressPos = ev.AbsolutePosition
 }
 
@@ -83,11 +89,15 @@ func (ti *TappableIcon) MouseMoved(ev *desktop.MouseEvent) {
 		return
 	}
 	ti.dragging = true
+	ti.suppressTap = true
 	if ti.onDragged != nil {
 		ti.onDragged()
 	}
 	// Native drag loops can consume the pointer release before Fyne dispatches
-	// DragEnd, so do not keep the local guard latched after the start callback.
+	// DragEnd, and onDragged may refresh the row (re-running SetOnDragged), so
+	// restore suppressTap and clear the press/drag guards afterwards.
+	ti.suppressTap = true
+	ti.pressed = false
 	ti.dragging = false
 }
 
@@ -133,6 +143,7 @@ func (ti *TappableIcon) SetImage(img *image.RGBA) {
 // SetOnTapped sets the tap handler function
 func (ti *TappableIcon) SetOnTapped(onTapped func()) {
 	ti.onTapped = onTapped
+	ti.suppressTap = false
 }
 
 // SetOnDragged sets the callback invoked when a drag starts.
@@ -140,6 +151,7 @@ func (ti *TappableIcon) SetOnDragged(onDragged func()) {
 	ti.onDragged = onDragged
 	ti.dragging = false
 	ti.pressed = false
+	ti.suppressTap = false
 }
 
 // CreateRenderer creates the widget renderer
@@ -268,6 +280,9 @@ func (l *FileNameLabel) MouseMoved(ev *desktop.MouseEvent) {
 	if l.onDragged != nil {
 		l.onDragged()
 	}
+	// Re-assert suppressTap in case onDragged refreshed the list row and called
+	// SetOnDragged while handling the drag start.
+	l.suppressTap = true
 	l.pressed = false
 	l.dragging = false
 }

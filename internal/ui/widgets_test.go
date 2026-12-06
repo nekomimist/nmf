@@ -109,6 +109,93 @@ func TestFileNameLabelDragSuppressesTap(t *testing.T) {
 	}
 }
 
+func TestFileNameLabelDragSuppressesTapWhenOnDraggedRefreshesCallbacks(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	taps := 0
+	drags := 0
+	label := NewFileNameLabel("file.txt", color.RGBA{})
+	bind := func() {
+		label.SetOnTapped(func(fyne.KeyModifier) { taps++ })
+		label.SetOnDragged(func() {
+			drags++
+			// Simulate RefreshFileList -> updateFileListRow rebinding callbacks mid-drag.
+			label.SetOnTapped(func(fyne.KeyModifier) { taps++ })
+			label.SetOnDragged(func() { drags++ })
+		})
+	}
+	bind()
+
+	label.MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(10, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	label.MouseMoved(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(16, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	label.Tapped(&fyne.PointEvent{})
+
+	if drags != 1 {
+		t.Fatalf("drag calls = %d, want 1", drags)
+	}
+	if taps != 0 {
+		t.Fatalf("tap calls = %d, want 0 even when callbacks are rebound during drag", taps)
+	}
+
+	// Next ordinary click must still fire Tapped.
+	label.MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(10, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	label.Tapped(&fyne.PointEvent{})
+	if taps != 1 {
+		t.Fatalf("tap calls after next click = %d, want 1", taps)
+	}
+}
+
+func TestTappableIconDragSuppressesTapAndRecoversOnNextPress(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	taps := 0
+	drags := 0
+	icon := NewTappableIcon(nil, nil)
+	icon.SetOnTapped(func() { taps++ })
+	icon.SetOnDragged(func() {
+		drags++
+		icon.SetOnTapped(func() { taps++ })
+		icon.SetOnDragged(func() { drags++ })
+	})
+
+	icon.MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(10, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	icon.MouseMoved(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(16, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	icon.Tapped(&fyne.PointEvent{})
+
+	if drags != 1 {
+		t.Fatalf("drag calls = %d, want 1", drags)
+	}
+	if taps != 0 {
+		t.Fatalf("tap calls = %d, want 0 after drag", taps)
+	}
+
+	icon.MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(10, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	icon.Tapped(&fyne.PointEvent{})
+	if taps != 1 {
+		t.Fatalf("tap calls after next click = %d, want 1", taps)
+	}
+}
+
 func TestTappableIconMouseMovedStartsDragAfterThreshold(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
@@ -135,6 +222,13 @@ func TestTappableIconMouseMovedStartsDragAfterThreshold(t *testing.T) {
 	})
 	if calls != 1 {
 		t.Fatalf("drag calls = %d, want 1 after diagonal threshold", calls)
+	}
+	icon.MouseMoved(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(20, 20)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	if calls != 1 {
+		t.Fatalf("drag calls = %d, want 1 until next press", calls)
 	}
 
 	icon.MouseDown(&desktop.MouseEvent{

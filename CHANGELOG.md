@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Dragging an unmarked file out of NMF now clears existing marks in that window,
+  moves the cursor to the dragged item, and drags only that item. Dragging a
+  marked item continues to drag all marked items in the window while moving the
+  cursor to the dragged item.
+
 ## 0.3.0 - 2026-12-01
 
 - Refresh the main file-manager window to match the updated dialog styling while

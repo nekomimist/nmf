@@ -40,6 +40,7 @@ type FileManager struct {
 	cursorItemUpdateSeq   uint64          // Latest cursor refresh sequence observed by the list UpdateItem callback
 	cursorMoveDirection   int             // Pending vertical cursor movement: -1 up, 0 none, +1 down
 	cursorAnchor          cursorRowAnchor // Last visible row object for shell menu positioning
+	fileDragActive        bool            // UI thread only; guards pending/in-flight native file drag
 	config                *config.Config
 	lastFilter            *config.FilterEntry // This window's toggle-back pattern.
 	state                 *config.State

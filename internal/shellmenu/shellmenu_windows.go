@@ -57,6 +57,9 @@ const (
 	dragdropSDrop              = 0x00040100
 	dragdropSUseDefaultCursors = 0x00040102
 	mouseKeyStateLeftButton    = 0x00000001
+	vkLButton                  = 0x01
+	vkRButton                  = 0x02
+	smSwapButton               = 23
 	eNoInterface               = 0x80004002
 	ePointer                   = 0x80004003
 	swShowNormal               = 1
@@ -119,6 +122,8 @@ var (
 	procGetMenuItemInfoW = modUser32.NewProc("GetMenuItemInfoW")
 	procDeleteMenu       = modUser32.NewProc("DeleteMenu")
 	procGetCursorPos     = modUser32.NewProc("GetCursorPos")
+	procGetAsyncKeyState = modUser32.NewProc("GetAsyncKeyState")
+	procGetSystemMetrics = modUser32.NewProc("GetSystemMetrics")
 	procClientToScreen   = modUser32.NewProc("ClientToScreen")
 	procSetForegroundWnd = modUser32.NewProc("SetForegroundWindow")
 	procRegisterClassExW = modUser32.NewProc("RegisterClassExW")
@@ -373,6 +378,10 @@ func StartFileDrag(hwnd uintptr, paths []string) error {
 		dbg("StartFileDrag rejected: %v", err)
 		return err
 	}
+	if !primaryMouseButtonDown() {
+		dbg("StartFileDrag canceled: primary mouse button already released")
+		return nil
+	}
 
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
@@ -406,6 +415,10 @@ func StartFileDrag(hwnd uintptr, paths []string) error {
 
 	source := newDropSource()
 	defer dropSourceRelease(source)
+	if !primaryMouseButtonDown() {
+		dbg("StartFileDrag canceled before DoDragDrop: primary mouse button released")
+		return nil
+	}
 	var effect uint32
 	hr, _, _ := procDoDragDrop.Call(
 		uintptr(unsafe.Pointer(data)),
@@ -418,6 +431,18 @@ func StartFileDrag(hwnd uintptr, paths []string) error {
 		return fmt.Errorf("DoDragDrop failed: 0x%x", uint32(hr))
 	}
 	return nil
+}
+
+var primaryMouseButtonDown = isPrimaryMouseButtonDown
+
+func isPrimaryMouseButtonDown() bool {
+	vk := uintptr(vkLButton)
+	swapped, _, _ := procGetSystemMetrics.Call(smSwapButton)
+	if swapped != 0 {
+		vk = vkRButton
+	}
+	state, _, _ := procGetAsyncKeyState.Call(vk)
+	return int16(state) < 0
 }
 
 // Trash moves a file system item to the Windows Recycle Bin. It resolves the
