@@ -394,6 +394,9 @@ Shape of `state.json`:
   Compare keep open-window destinations before regular history in Frecency
   mode; Last Access sorts all candidates by `lastUsed`, with missing times
   last and ties preserving the Frecency view's order.
+  On Windows these dialogs hide paths on unassigned drive letters, including
+  open-window and pinned paths. Reopening the dialog after reconnecting the
+  drive under the same letter restores its candidates and saved ranking.
   `useCount` stores usage counters; missing values are migrated to `1`.
   The entry limit is
   `ui.navigationHistory.maxEntries` (in `config.json`).

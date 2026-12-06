@@ -165,9 +165,19 @@ func (fm *FileManager) LoadDirectory(path string) {
 	fm.loadDirectory(path, false)
 }
 
+// RefreshDirectory reloads the displayed path and recovers a deleted folder
+// at its nearest remaining parent.
+func (fm *FileManager) RefreshDirectory() {
+	path := fm.GetCurrentPath()
+	if path == "" {
+		return
+	}
+	fm.SaveCursorPosition(path)
+	fm.loadDirectoryWithNavigation(path, true, directoryNavigation{kind: directoryNavigationRefresh})
+}
+
 // loadDirectoryWithParentFallback opens path and, only when it does not exist,
-// tries its parents until it finds one that can be listed. It is deliberately
-// limited to user-entered paths and navigation-history selections.
+// tries its parents until it finds one that can be listed.
 func (fm *FileManager) loadDirectoryWithParentFallback(path string) {
 	fm.loadDirectory(path, true)
 }
@@ -245,6 +255,11 @@ func (fm *FileManager) loadDirectoryWithNavigation(path string, allowParentFallb
 }
 
 func (fm *FileManager) displayCachedDirectory(path string, previousPath string, sortCfg config.SortConfig, cursorNeighbors []string) bool {
+	// Keep the original retry path until a real read succeeds when the
+	// requested destination is also on an unassigned drive.
+	if fm.directoryListingState == directoryListingDriveUnavailable && fileinfo.CurrentDriveLetters().MissingDrive(path) != "" {
+		return false
+	}
 	snapshot, ok := fm.ensureDirectoryCache().Get(path)
 	if !ok {
 		return false
@@ -321,34 +336,7 @@ func (fm *FileManager) loadDirectoryAsync(handle browser.DirectoryLoadHandle, pa
 			if !fm.directoryLoader.Finish(handle.ID) {
 				return
 			}
-			// Clear busy state on error
-			if fm.busy != nil {
-				fm.busy.End()
-			}
-			if presentation.cacheDisplayed {
-				if fileinfo.IsNotExist(err) {
-					fm.ensureDirectoryCache().Delete(requestedPath)
-				}
-				fm.setDirectoryListingState(directoryListingCachedStale)
-				fm.ShowMessageDialog("フォルダを更新できませんでした", err.Error())
-				return
-			}
-			fm.rejectDirectoryNavigation(presentation.navigation)
-			fallbackState := presentation.previousListingState
-			if fallbackState == directoryListingCachedRefreshing {
-				fallbackState = directoryListingCachedStale
-			}
-			fm.setDirectoryListingState(fallbackState)
-			fm.ShowMessageDialog("フォルダを開けませんでした", err.Error())
-			// Revert to previous path on error and restart watcher
-			if previousPath != "" {
-				fm.browserModel().SetPath(previousPath)
-				fm.setPathDisplay(previousPath)
-				if fallbackState == directoryListingFresh && fm.dirWatcher != nil && fm.shouldWatchPath(previousPath) {
-					fm.dirWatcher.SetPollInterval(fm.pollIntervalForPath(previousPath))
-					fm.dirWatcher.Start()
-				}
-			}
+			fm.handleDirectoryLoadError(requestedPath, previousPath, presentation, err, fileinfo.CurrentDriveLetters())
 		})
 		return
 	}
@@ -382,19 +370,18 @@ func (fm *FileManager) loadDirectoryAsync(handle browser.DirectoryLoadHandle, pa
 			Sort:         sortCfg,
 		})
 
-		// A cache hit records the navigation when it displays the provisional
-		// target, because the user may continue elsewhere before revalidation.
-		if !presentation.cacheDisplayed && previousPath != "" && previousPath != path {
-			fm.recordNavigationHistory(previousPath)
-		}
-
 		preferredCursorPath := ""
 		if presentation.cacheDisplayed && requestedPath == path {
 			preferredCursorPath = fm.browserModel().CursorPath()
 		}
 		fm.setDirectoryListingState(directoryListingFresh)
 		fm.applyDirectoryListing(path, result.Files, result.Storage, result.StorageErr == nil, sortCfg, previousPath, cursorNeighbors, preferredCursorPath)
-		if !presentation.cacheDisplayed {
+		// Cache hits already recorded the move. A refresh that recovered at a
+		// parent should not push the deleted folder back onto the Back stack.
+		if !presentation.cacheDisplayed && presentation.navigation.kind != directoryNavigationRefresh {
+			if previousPath != "" && previousPath != path {
+				fm.recordNavigationHistory(previousPath)
+			}
 			fm.acceptDirectoryNavigation(previousPath, path, presentation.navigation)
 		}
 		if result.UsedParentFallback {
@@ -416,6 +403,47 @@ func (fm *FileManager) loadDirectoryAsync(handle browser.DirectoryLoadHandle, pa
 		fm.focusFileList("directory-load-success")
 		debugPrint("FileManager: LoadDirectory done path=%s previous=%s files=%d cursor=%s index=%d focused=%s active=%t", path, previousPath, fm.FileCount(), fm.browserModel().CursorPath(), fm.GetCurrentCursorIndex(), focusedObjectLabel(fm.window), fm.windowActive)
 	})
+}
+
+// A failed read of the displayed folder invalidates its rows. A failed move
+// to a different, uncached folder leaves the previous listing in place.
+func (fm *FileManager) handleDirectoryLoadError(path, previousPath string, presentation directoryLoadPresentation, err error, drives fileinfo.DriveLetters) {
+	if fm.busy != nil {
+		fm.busy.End()
+	}
+	if !presentation.cacheDisplayed {
+		fm.rejectDirectoryNavigation(presentation.navigation)
+	}
+
+	if presentation.cacheDisplayed || path == previousPath {
+		if drive := drives.MissingDrive(path); drive != "" {
+			fm.ensureDirectoryCache().Delete(path)
+			fm.setDirectoryListingState(directoryListingDriveUnavailable)
+			fm.applyDirectoryListing(path, nil, fileinfo.StorageInfo{}, false, fm.browserModel().Sort(), previousPath, nil, "")
+			if fm.unavailableDriveLabel != nil {
+				fm.unavailableDriveLabel.SetText("Drive " + drive + " is unavailable.\nReconnect and refresh, or open another folder.")
+				fm.unavailableDriveLabel.Show()
+			}
+			fm.focusFileList("drive-unavailable")
+			return
+		}
+		if fileinfo.IsNotExist(err) {
+			fm.ensureDirectoryCache().Delete(path)
+		}
+		fm.setDirectoryListingState(directoryListingCachedStale)
+		fm.ShowMessageDialog("Could not refresh folder", err.Error())
+		return
+	}
+
+	fm.setDirectoryListingState(presentation.previousListingState)
+	fm.ShowMessageDialog("Could not open folder", err.Error())
+	if previousPath != "" {
+		fm.setPathDisplay(previousPath)
+		if presentation.previousListingState == directoryListingFresh && fm.dirWatcher != nil && fm.shouldWatchPath(previousPath) {
+			fm.dirWatcher.SetPollInterval(fm.pollIntervalForPath(previousPath))
+			fm.dirWatcher.Start()
+		}
+	}
 }
 
 // applyDirectoryListing replaces one complete listing and restores a useful

@@ -23,6 +23,7 @@ type FileManager struct {
 	window                fyne.Window
 	browser               *browser.Model
 	fileList              *ui.FileList
+	unavailableDriveLabel *widget.Label
 	listArea              *fyne.Container
 	fileListView          *ui.KeySink
 	fileListItemHeight    float32

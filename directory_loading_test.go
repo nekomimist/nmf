@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,6 +101,40 @@ func newParentFallbackTestFileManager(state *config.State) *FileManager {
 			func() fyne.CanvasObject { return widget.NewLabel("") },
 			func(widget.ListItemID, fyne.CanvasObject) {},
 		),
+	}
+}
+
+func TestRefreshOfDeletedDirectoryOpensParent(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	parent := t.TempDir()
+	missing := filepath.Join(parent, "deleted", "child")
+	fm := newParentFallbackTestFileManager(directoryLoadingTestState())
+	fm.browser.SetPath(missing)
+	presentation := directoryLoadPresentation{navigation: directoryNavigation{kind: directoryNavigationRefresh}}
+	fm.loadDirectoryAsync(fm.directoryLoader.Begin(), missing, missing, fm.browser.Sort(), true, nil, presentation)
+	if fm.GetCurrentPath() != parent || !strings.Contains(fm.statusNotice, parent) {
+		t.Fatalf("recovery path = %q, notice = %q", fm.GetCurrentPath(), fm.statusNotice)
+	}
+	if len(fm.navigationBackStack) != 0 || len(fm.state.NavigationHistory.Entries) != 0 {
+		t.Fatal("refresh recorded the deleted directory as a new navigation")
+	}
+}
+
+func TestFailedRefreshKeepsInaccessibleListingNavigationOnly(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	dir := t.TempDir()
+	fm := newParentFallbackTestFileManager(directoryLoadingTestState())
+	fm.window = app.NewWindow("test")
+	files := []fileinfo.FileInfo{{Path: filepath.Join(dir, "old.txt"), Name: "old.txt"}}
+	fm.browser.ReplaceDirectory(dir, files, fileinfo.StorageInfo{}, false, fm.browser.Sort())
+	fm.handleDirectoryLoadError(dir, dir, directoryLoadPresentation{}, os.ErrPermission, 0)
+	if fm.GetCurrentPath() != dir || fm.FileCount() != 1 || fm.directoryListingState != directoryListingCachedStale {
+		t.Fatalf("path = %q, rows = %d, listing state = %d", fm.GetCurrentPath(), fm.FileCount(), fm.directoryListingState)
+	}
+	if fm.mainScreenCommandAllowed(keymanager.CommandDeletePermanent) || fm.mainScreenCommandAllowed(keymanager.CommandMoveShow) {
+		t.Fatal("failed refresh allowed a file operation on old rows")
 	}
 }
 

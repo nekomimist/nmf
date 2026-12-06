@@ -52,7 +52,7 @@ func TestBuildDestinationCandidatesIncludesHistoryTimestampsForOpenPaths(t *test
 	other := &FileManager{browser: newTestBrowser(testBrowserOptions{path: "/other"}), window: app.NewWindow("other")}
 	fm.runtime = &ApplicationRuntime{windows: &fileManagerWindowRegistry{windows: []*FileManager{fm, other}}}
 
-	candidates := fm.buildDestinationCandidates()
+	candidates := fm.buildDestinationCandidates(0)
 	wantPaths := []string{"/other", "/current", "/frequent", "/recent"}
 	gotPaths := make([]string, len(candidates))
 	for i, candidate := range candidates {
@@ -129,7 +129,7 @@ func TestBuildDestinationCandidatesMarksCurrentWindowPathOpen(t *testing.T) {
 		state:   &config.State{},
 	}
 
-	candidates := fm.buildDestinationCandidates()
+	candidates := fm.buildDestinationCandidates(0)
 
 	if len(candidates) != 1 {
 		t.Fatalf("destination candidates = %#v, want current path only", candidates)

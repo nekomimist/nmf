@@ -442,7 +442,7 @@ type mainScreenFakeFileManager struct {
 	focusPathCount           int
 	currentPath              string
 	loadDirectoryPath        string
-	saveCursorPath           string
+	refreshDirectoryCount    int
 	cursorIndex              int
 	setCursorIndex           int
 	files                    []fileinfo.FileInfo
@@ -633,18 +633,18 @@ func (f *mainScreenFakeFileManager) InvertFileSelection(includeDirectories bool)
 	f.invertCalls = append(f.invertCalls, includeDirectories)
 	return f.selectionChanged
 }
-func (f *mainScreenFakeFileManager) RefreshFileList()                  { f.refreshFileListCount++ }
-func (f *mainScreenFakeFileManager) SaveCursorPosition(dirPath string) { f.saveCursorPath = dirPath }
-func (f *mainScreenFakeFileManager) OpenNewWindow()                    {}
-func (f *mainScreenFakeFileManager) ReopenClosedWindow()               { f.reopenClosedCount++ }
-func (f *mainScreenFakeFileManager) FocusWindowLeft()                  { f.focusWindowLeftCount++ }
-func (f *mainScreenFakeFileManager) FocusWindowRight()                 { f.focusWindowRightCount++ }
-func (f *mainScreenFakeFileManager) ResetWindowSize()                  { f.resetWindowSizeCount++ }
-func (f *mainScreenFakeFileManager) ResetAllWindowSizes()              { f.resetAllWindowSizesCount++ }
-func (f *mainScreenFakeFileManager) HistoryBack()                      { f.historyBackCount++ }
-func (f *mainScreenFakeFileManager) PinCurrentHistoryPath()            { f.pinCurrentHistoryCount++ }
-func (f *mainScreenFakeFileManager) ClearFilter()                      {}
-func (f *mainScreenFakeFileManager) ToggleFilter()                     {}
+func (f *mainScreenFakeFileManager) RefreshFileList()       { f.refreshFileListCount++ }
+func (f *mainScreenFakeFileManager) RefreshDirectory()      { f.refreshDirectoryCount++ }
+func (f *mainScreenFakeFileManager) OpenNewWindow()         {}
+func (f *mainScreenFakeFileManager) ReopenClosedWindow()    { f.reopenClosedCount++ }
+func (f *mainScreenFakeFileManager) FocusWindowLeft()       { f.focusWindowLeftCount++ }
+func (f *mainScreenFakeFileManager) FocusWindowRight()      { f.focusWindowRightCount++ }
+func (f *mainScreenFakeFileManager) ResetWindowSize()       { f.resetWindowSizeCount++ }
+func (f *mainScreenFakeFileManager) ResetAllWindowSizes()   { f.resetAllWindowSizesCount++ }
+func (f *mainScreenFakeFileManager) HistoryBack()           { f.historyBackCount++ }
+func (f *mainScreenFakeFileManager) PinCurrentHistoryPath() { f.pinCurrentHistoryCount++ }
+func (f *mainScreenFakeFileManager) ClearFilter()           {}
+func (f *mainScreenFakeFileManager) ToggleFilter()          {}
 func (f *mainScreenFakeFileManager) CreateDirectory(name string) bool {
 	f.createDirName = name
 	return f.createDirResult
@@ -1121,11 +1121,8 @@ func TestMainScreenPeriodRefreshesCurrentDirectory(t *testing.T) {
 	if !handled {
 		t.Fatal("Period should be handled")
 	}
-	if fm.saveCursorPath != "/tmp/nmf" {
-		t.Fatalf("SaveCursorPosition path = %q, want /tmp/nmf", fm.saveCursorPath)
-	}
-	if fm.loadDirectoryPath != "/tmp/nmf" {
-		t.Fatalf("LoadDirectory path = %q, want /tmp/nmf", fm.loadDirectoryPath)
+	if fm.refreshDirectoryCount != 1 {
+		t.Fatalf("RefreshDirectory called %d times, want 1", fm.refreshDirectoryCount)
 	}
 }
 

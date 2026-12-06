@@ -17,6 +17,8 @@ type mountInfoEntry struct {
 	majorMinor string
 }
 
+func CurrentDriveLetters() DriveLetters { return 0 }
+
 func classifyLocalPath(p string) (PathClass, error) {
 	abs := p
 	if !filepath.IsAbs(abs) {

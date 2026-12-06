@@ -28,7 +28,7 @@ type MainScreenSelection interface {
 type MainScreenDirectory interface {
 	LoadDirectory(path string)
 	GetCurrentPath() string
-	SaveCursorPosition(dirPath string)
+	RefreshDirectory()
 }
 
 // MainScreenFileOpener handles the two main-list open modes.

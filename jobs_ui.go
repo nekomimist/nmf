@@ -119,7 +119,7 @@ func (fm *FileManager) showCopyMoveDialog(op ui.Operation) {
 }
 
 func (fm *FileManager) showTransferDestinationDialog(op ui.Operation, targets []string, onAccept func(ui.CopyMoveResult)) {
-	dest := fm.buildDestinationCandidates()
+	dest := fm.buildDestinationCandidates(fileinfo.CurrentDriveLetters())
 	if len(dest) == 0 {
 		debugPrint("FileManager: No destination candidates available")
 	}
@@ -127,7 +127,7 @@ func (fm *FileManager) showTransferDestinationDialog(op ui.Operation, targets []
 	dlg.SetDestinationWidthCache(&fm.destinationWidths)
 	openDest := destinationCandidateOpenMap(dest)
 	refreshDestinations := func(preferredPath string) {
-		dest := fm.buildDestinationCandidates()
+		dest := fm.buildDestinationCandidates(fileinfo.CurrentDriveLetters())
 		openDest = destinationCandidateOpenMap(dest)
 		dlg.SetDestinations(dest, preferredPath)
 	}
@@ -238,53 +238,29 @@ func (fm *FileManager) ShowJobsDialog() {
 }
 
 // buildDestinationCandidates composes open windows' dirs then history without dups.
-func (fm *FileManager) buildDestinationCandidates() []ui.DestinationCandidate {
-	// Collect from other windows first.
-	seen := map[string]int{}
+func (fm *FileManager) buildDestinationCandidates(drives fileinfo.DriveLetters) []ui.DestinationCandidate {
+	seen := map[string]bool{}
 	var candidates []ui.DestinationCandidate
+	add := func(path string, open bool) {
+		if path == "" || seen[path] || drives.MissingDrive(path) != "" || fileinfo.IsArchivePath(path) {
+			return
+		}
+		seen[path] = true
+		candidates = append(candidates, ui.DestinationCandidate{
+			Path:         path,
+			OpenInWindow: open,
+			LastUsed:     fm.state.NavigationHistory.LastUsed[path],
+		})
+	}
+
 	for _, other := range fm.registeredWindows() {
-		path := other.GetCurrentPath()
-		if other == fm || path == "" || fileinfo.IsArchivePath(path) {
-			continue
-		}
-		if idx, ok := seen[path]; ok {
-			candidates[idx].OpenInWindow = true
-		} else {
-			seen[path] = len(candidates)
-			candidates = append(candidates, ui.DestinationCandidate{
-				Path:         path,
-				OpenInWindow: true,
-			})
+		if other != fm {
+			add(other.GetCurrentPath(), true)
 		}
 	}
-
-	// Optionally include current path after other windows
-	currentPath := fm.GetCurrentPath()
-	if currentPath != "" && !fileinfo.IsArchivePath(currentPath) {
-		if idx, ok := seen[currentPath]; ok {
-			candidates[idx].OpenInWindow = true
-		} else {
-			seen[currentPath] = len(candidates)
-			candidates = append(candidates, ui.DestinationCandidate{
-				Path:         currentPath,
-				OpenInWindow: true,
-			})
-		}
-	}
-
-	// Append navigation history skipping dups
+	add(fm.GetCurrentPath(), true)
 	for _, p := range fm.state.GetNavigationHistory() {
-		if fileinfo.IsArchivePath(p) {
-			continue
-		}
-		if _, ok := seen[p]; ok {
-			continue
-		}
-		seen[p] = len(candidates)
-		candidates = append(candidates, ui.DestinationCandidate{Path: p})
-	}
-	for i := range candidates {
-		candidates[i].LastUsed = fm.state.NavigationHistory.LastUsed[candidates[i].Path]
+		add(p, false)
 	}
 	return candidates
 }

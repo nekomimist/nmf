@@ -95,6 +95,7 @@ type NavigationHistoryDialog struct {
 	sink             *KeySink    // Key capturing wrapper
 	matchers         *search.Provider
 	listScroller     *dialogListScroller
+	emptyLabel       *widget.Label
 	scrollRight      bool
 	ownerFrame       dialogHighlightState
 }
@@ -135,9 +136,7 @@ func (nhd *NavigationHistoryDialog) createWidgets() {
 	nhd.searchEntry.SetPlaceHolder("Type to filter paths...")
 
 	// Set up real-time search
-	nhd.searchEntry.OnChanged = func(query string) {
-		nhd.updateFilteredPaths(query)
-	}
+	nhd.searchEntry.OnChanged = nhd.updateFilteredPaths
 
 	// Create history list
 	nhd.historyList = widget.NewList(
@@ -204,6 +203,7 @@ func (nhd *NavigationHistoryDialog) updateFilteredPaths(query string) {
 	}
 
 	nhd.historyList.Refresh()
+	nhd.updateEmptyState()
 
 	// Set initial selection to first item if available
 	if len(nhd.filteredPaths) > 0 {
@@ -230,6 +230,19 @@ func (nhd *NavigationHistoryDialog) pathsInDisplayOrder() []string {
 		})
 	}
 	return nhd.recentPaths
+}
+
+func (nhd *NavigationHistoryDialog) updateEmptyState() {
+	if nhd.emptyLabel == nil {
+		return
+	}
+	if len(nhd.filteredPaths) == 0 {
+		nhd.listScroller.Hide()
+		nhd.emptyLabel.Show()
+	} else {
+		nhd.emptyLabel.Hide()
+		nhd.listScroller.Show()
+	}
 }
 
 func (nhd *NavigationHistoryDialog) setOrderMode(mode string) {
@@ -285,8 +298,8 @@ func (nhd *NavigationHistoryDialog) ShowDialog(parent fyne.Window, callback func
 
 	// Create empty state message
 	emptyLabel := widget.NewLabel("No matching paths found")
+	nhd.emptyLabel = emptyLabel
 	emptyLabel.Alignment = fyne.TextAlignCenter
-	emptyLabel.Hide()
 
 	// Create a fixed-size container that maintains its size
 	fixedContainer := container.NewWithoutLayout(listScroll, emptyLabel)
@@ -299,19 +312,7 @@ func (nhd *NavigationHistoryDialog) ShowDialog(parent fyne.Window, callback func
 	emptyLabel.Resize(listSize)
 	emptyLabel.Move(fyne.NewPos(0, 0))
 
-	// Note: Container doesn't have SetMinSize, but the manual layout should maintain size
-
-	// Show/hide empty state based on filtered results
-	nhd.searchEntry.OnChanged = func(query string) {
-		nhd.updateFilteredPaths(query)
-		if len(nhd.filteredPaths) == 0 {
-			listScroll.Hide()
-			emptyLabel.Show()
-		} else {
-			emptyLabel.Hide()
-			listScroll.Show()
-		}
-	}
+	nhd.updateEmptyState()
 
 	// Create main content
 	content := container.NewBorder(

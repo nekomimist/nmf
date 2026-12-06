@@ -1,5 +1,7 @@
 package main
 
+import "nmf/internal/fileinfo"
+
 const navigationBackStackLimit = 256
 
 type directoryNavigationKind uint8
@@ -7,6 +9,7 @@ type directoryNavigationKind uint8
 const (
 	directoryNavigationNormal directoryNavigationKind = iota
 	directoryNavigationBack
+	directoryNavigationRefresh
 )
 
 type directoryNavigation struct {
@@ -19,7 +22,7 @@ type directoryNavigation struct {
 // so repeated activation continues toward older directories instead of
 // alternating between two paths.
 func (fm *FileManager) HistoryBack() {
-	target, ok := fm.peekNavigationBack()
+	target, ok := fm.nextNavigationBackTarget(fileinfo.CurrentDriveLetters())
 	if !ok {
 		debugPrint("FileManager: HistoryBack stack empty")
 		return
@@ -29,6 +32,16 @@ func (fm *FileManager) HistoryBack() {
 		kind:   directoryNavigationBack,
 		target: target,
 	})
+}
+
+func (fm *FileManager) nextNavigationBackTarget(drives fileinfo.DriveLetters) (string, bool) {
+	target, ok := fm.peekNavigationBack()
+	if fm != nil && fm.directoryListingState == directoryListingDriveUnavailable {
+		for ok && drives.MissingDrive(target) != "" && fm.discardNavigationBackTarget(target) {
+			target, ok = fm.peekNavigationBack()
+		}
+	}
+	return target, ok
 }
 
 func (fm *FileManager) peekNavigationBack() (string, bool) {

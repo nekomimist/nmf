@@ -212,9 +212,16 @@ Long-running UI actions:
 - Direct paths typed into path/history/copy-move/compare dialogs are only
   canonicalized synchronously. Accessibility is checked by the downstream
   asynchronous directory load, job, or comparison, which owns error reporting.
-  Edit Path and Navigation History recover a confirmed missing destination by
-  opening the nearest listable parent and showing a transient status notice;
-  access, authentication, network, and other errors are not recovered.
+  Edit Path, Navigation History, and explicit refresh recover a confirmed
+  missing folder by opening the nearest listable parent and showing a transient
+  status notice. Access, authentication, and network errors stop the search.
+  A failed refresh leaves the listing navigation-only. If its Windows drive
+  letter has disappeared, the window clears the listing, keeps the path for
+  retry, disables same-drive parent/root navigation, and allows Back, Home,
+  History Jump, Edit Path, Directory Tree, and Directory Jump.
+  Selecting a cached folder on an unassigned drive from this screen preserves
+  the original retry path until the destination can be read.
+  [View the unavailable-drive screen](../images/unavailable-drive.png).
   Copy/move/extract jobs require the destination root to be an existing
   directory; they never create a mistyped destination tree implicitly.
 
