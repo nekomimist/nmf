@@ -83,7 +83,7 @@ func TestWatcherAdditionUsesActiveTemporarySort(t *testing.T) {
 		browser: newTestBrowser(testBrowserOptions{
 			sort: config.SortConfig{SortBy: "modified", SortOrder: "desc", DirectoriesFirst: true},
 		}),
-		fileList: widget.NewList(
+		fileList: ui.NewFileList(
 			func() int { return 0 },
 			func() fyne.CanvasObject { return widget.NewLabel("") },
 			func(widget.ListItemID, fyne.CanvasObject) {},
@@ -115,7 +115,7 @@ func TestApplyFilterUsesEffectivePatternBeforeComment(t *testing.T) {
 			{Name: "notes.md", Path: "/tmp/notes.md"},
 			{Name: "docs", Path: "/tmp/docs", IsDir: true},
 		}}),
-		fileList: widget.NewList(
+		fileList: ui.NewFileList(
 			func() int { return 0 },
 			func() fyne.CanvasObject { return widget.NewLabel("") },
 			func(widget.ListItemID, fyne.CanvasObject) {},
@@ -151,7 +151,7 @@ func TestApplyFilterClearActionClearsActiveFilter(t *testing.T) {
 	}
 	fm := &FileManager{
 		browser: newTestBrowser(testBrowserOptions{files: allFiles}),
-		fileList: widget.NewList(
+		fileList: ui.NewFileList(
 			func() int { return 0 },
 			func() fyne.CanvasObject { return widget.NewLabel("") },
 			func(widget.ListItemID, fyne.CanvasObject) {},
@@ -182,7 +182,7 @@ func TestApplyFilterRejectsInvalidPatternWithoutChangingState(t *testing.T) {
 			{Name: "main.go", Path: "/tmp/main.go"},
 			{Name: "notes.md", Path: "/tmp/notes.md"},
 		}}),
-		fileList: widget.NewList(
+		fileList: ui.NewFileList(
 			func() int { return 0 },
 			func() fyne.CanvasObject { return widget.NewLabel("") },
 			func(widget.ListItemID, fyne.CanvasObject) {},
@@ -213,7 +213,7 @@ func TestRefreshCursorEmptyFileListDoesNotPanic(t *testing.T) {
 
 	fm := &FileManager{
 		browser: newTestBrowser(testBrowserOptions{}),
-		fileList: widget.NewList(
+		fileList: ui.NewFileList(
 			func() int { return 0 },
 			func() fyne.CanvasObject { return widget.NewLabel("") },
 			func(widget.ListItemID, fyne.CanvasObject) {},
@@ -246,7 +246,7 @@ func newScrollMarginTestFileManager(count, margin int) *FileManager {
 			UI: config.UIConfig{ScrollMargin: margin},
 		},
 	}
-	fm.fileList = widget.NewList(
+	fm.fileList = ui.NewFileList(
 		fm.FileCount,
 		func() fyne.CanvasObject { return widget.NewLabel("row") },
 		func(widget.ListItemID, fyne.CanvasObject) {},
@@ -273,7 +273,7 @@ func newTrackedCursorTestFileManager(count, margin int) (*FileManager, *int) {
 	}
 	fm.fileListItemHeight = fm.newFileListRow().MinSize().Height
 	updates := 0
-	fm.fileList = widget.NewList(
+	fm.fileList = ui.NewFileList(
 		fm.FileCount,
 		fm.newFileListRow,
 		func(id widget.ListItemID, obj fyne.CanvasObject) {
@@ -567,7 +567,7 @@ func TestApplyFilterDismissesActiveIncrementalSearch(t *testing.T) {
 			{Name: "alpha.go", Path: "/tmp/alpha.go"},
 			{Name: "beta.txt", Path: "/tmp/beta.txt"},
 		}}),
-		fileList: widget.NewList(
+		fileList: ui.NewFileList(
 			func() int { return 0 },
 			func() fyne.CanvasObject { return widget.NewLabel("") },
 			func(widget.ListItemID, fyne.CanvasObject) {},
@@ -604,7 +604,7 @@ func TestClearAndDisableFilterHideChipOnEmptyRoot(t *testing.T) {
 	bar := newMainStatusBar(statusLabel, newDirectoryCacheStatusBadge(themeProvider), themeProvider, nil, nil)
 	fm := &FileManager{
 		browser: newTestBrowser(testBrowserOptions{files: nil}),
-		fileList: widget.NewList(
+		fileList: ui.NewFileList(
 			func() int { return 0 },
 			func() fyne.CanvasObject { return widget.NewLabel("") },
 			func(widget.ListItemID, fyne.CanvasObject) {},
@@ -654,7 +654,7 @@ func TestShowSortDialogInitializesFromCurrentWindowSort(t *testing.T) {
 			},
 			sort: savedSort,
 		}),
-		fileList: widget.NewList(
+		fileList: ui.NewFileList(
 			func() int { return 0 },
 			func() fyne.CanvasObject { return widget.NewLabel("") },
 			func(widget.ListItemID, fyne.CanvasObject) {},
@@ -693,7 +693,7 @@ func TestDirectoryNavigationDismissesActiveIncrementalSearchAndRestoresListInput
 			},
 			sort: sortCfg,
 		}),
-		fileList: widget.NewList(
+		fileList: ui.NewFileList(
 			func() int { return 0 },
 			func() fyne.CanvasObject { return widget.NewLabel("") },
 			func(widget.ListItemID, fyne.CanvasObject) {},

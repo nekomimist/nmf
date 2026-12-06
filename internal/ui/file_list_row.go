@@ -6,6 +6,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 
@@ -20,6 +21,57 @@ const (
 	fileListRowCornerRadius    float32 = 4
 )
 
+// FileList wraps widget.List so primary mouse down/up events in empty list
+// space can still cancel a queued outbound drag.
+type FileList struct {
+	widget.List
+	onPrimaryPressChange func(bool)
+}
+
+// NewFileList constructs an extended FileList whose embedded widget.List is
+// left unextended so the wrapper claims the widget implementation slot.
+func NewFileList(
+	length func() int,
+	createItem func() fyne.CanvasObject,
+	updateItem func(widget.ListItemID, fyne.CanvasObject),
+) *FileList {
+	list := &FileList{
+		List: widget.List{
+			Length:     length,
+			CreateItem: createItem,
+			UpdateItem: updateItem,
+		},
+	}
+	list.ExtendBaseWidget(list)
+	return list
+}
+
+// SetOnPrimaryPressChange sets the callback invoked on primary mouse down/up
+// over empty list space.
+func (l *FileList) SetOnPrimaryPressChange(onChange func(bool)) {
+	l.onPrimaryPressChange = onChange
+}
+
+// MouseDown implements desktop.Mouseable for primary presses in empty list space.
+func (l *FileList) MouseDown(ev *desktop.MouseEvent) {
+	if ev.Button != desktop.MouseButtonPrimary {
+		return
+	}
+	if l.onPrimaryPressChange != nil {
+		l.onPrimaryPressChange(true)
+	}
+}
+
+// MouseUp implements desktop.Mouseable for primary releases in empty list space.
+func (l *FileList) MouseUp(ev *desktop.MouseEvent) {
+	if ev.Button != desktop.MouseButtonPrimary {
+		return
+	}
+	if l.onPrimaryPressChange != nil {
+		l.onPrimaryPressChange(false)
+	}
+}
+
 // FileListRow is the reusable visual template for a file list item.
 //
 // Its renderer owns a fixed set of canvas objects. List UpdateItem callbacks
@@ -31,14 +83,16 @@ type FileListRow struct {
 	NameLabel *FileNameLabel
 	InfoLabel *widget.Label
 
-	content        *fyne.Container
-	cursorStyle    config.CursorStyleConfig
-	hasStatus      bool
-	statusColor    color.RGBA
-	selected       bool
-	selectionColor color.RGBA
-	cursor         bool
-	cursorColor    color.RGBA
+	content              *fyne.Container
+	cursorStyle          config.CursorStyleConfig
+	onTapped             func()
+	onPrimaryPressChange func(bool)
+	hasStatus            bool
+	statusColor          color.RGBA
+	selected             bool
+	selectionColor       color.RGBA
+	cursor               bool
+	cursorColor          color.RGBA
 }
 
 // NewFileListRow creates a reusable file-list row with fixed content and
@@ -103,6 +157,45 @@ func (fileListRowContentLayout) Layout(objects []fyne.CanvasObject, size fyne.Si
 	nameW := max(0, nameEnd-afterIcon)
 	name.Move(fyne.NewPos(afterIcon, 0))
 	name.Resize(fyne.NewSize(nameW, size.Height))
+}
+
+// SetOnTapped sets the callback invoked when passive areas of the row (such as
+// the size/timestamp column or padding) are tapped.
+func (r *FileListRow) SetOnTapped(onTapped func()) {
+	r.onTapped = onTapped
+}
+
+// SetOnPrimaryPressChange sets the callback invoked on primary mouse down/up
+// over passive areas of the row.
+func (r *FileListRow) SetOnPrimaryPressChange(onChange func(bool)) {
+	r.onPrimaryPressChange = onChange
+}
+
+// Tapped implements fyne.Tappable for clicks outside the icon and filename widgets.
+func (r *FileListRow) Tapped(_ *fyne.PointEvent) {
+	if r.onTapped != nil {
+		r.onTapped()
+	}
+}
+
+// MouseDown implements desktop.Mouseable for primary presses outside child widgets.
+func (r *FileListRow) MouseDown(ev *desktop.MouseEvent) {
+	if ev.Button != desktop.MouseButtonPrimary {
+		return
+	}
+	if r.onPrimaryPressChange != nil {
+		r.onPrimaryPressChange(true)
+	}
+}
+
+// MouseUp implements desktop.Mouseable for primary releases outside child widgets.
+func (r *FileListRow) MouseUp(ev *desktop.MouseEvent) {
+	if ev.Button != desktop.MouseButtonPrimary {
+		return
+	}
+	if r.onPrimaryPressChange != nil {
+		r.onPrimaryPressChange(false)
+	}
 }
 
 // SetDecorations updates the row's status, selection, and cursor state.

@@ -55,6 +55,10 @@ func (fm *FileManager) updateFileListRow(id widget.ListItemID, obj fyne.CanvasOb
 	}
 
 	// Set callbacks for the file currently assigned to this recycled row.
+	row.SetOnTapped(func() {
+		fm.selectFileListRow(index)
+	})
+	row.SetOnPrimaryPressChange(fm.handleFileListPrimaryPressChange)
 	row.Icon.SetOnTapped(func() {
 		debugPrint("FileManager: Icon tapped path=%s dir=%t", fileInfo.Path, fileInfo.IsDir)
 		if fileInfo.IsDir {

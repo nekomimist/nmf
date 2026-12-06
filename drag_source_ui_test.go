@@ -6,13 +6,17 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/driver"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 
+	"nmf/internal/config"
 	"nmf/internal/fileinfo"
+	customtheme "nmf/internal/theme"
 	"nmf/internal/ui"
 )
 
@@ -464,6 +468,251 @@ func TestStartFileDragCancelsQueuedDragOnNextPressEvenIfReleaseMissedRow(t *test
 	(*queued)[1]()
 	if len(*nativeCalls) != 1 || len((*nativeCalls)[0]) != 1 || (*nativeCalls)[0][0] != files[1].Path {
 		t.Fatalf("native drag calls = %#v, want single drag for B (%q)", *nativeCalls, files[1].Path)
+	}
+}
+
+func findHitTargetAtPosition(root fyne.CanvasObject, pos fyne.Position, matches func(fyne.CanvasObject) bool) (fyne.CanvasObject, fyne.Position) {
+	var found fyne.CanvasObject
+	var foundPos fyne.Position
+
+	var walk func(obj fyne.CanvasObject, origin fyne.Position)
+	walk = func(obj fyne.CanvasObject, origin fyne.Position) {
+		if obj == nil || !obj.Visible() {
+			return
+		}
+		absPos := origin.Add(obj.Position())
+		size := obj.Size()
+		if pos.X < absPos.X || pos.Y < absPos.Y || pos.X >= absPos.X+size.Width || pos.Y >= absPos.Y+size.Height {
+			return
+		}
+		if matches(obj) {
+			found = obj
+			foundPos = pos.Subtract(absPos)
+		}
+		switch node := obj.(type) {
+		case *fyne.Container:
+			for _, child := range node.Objects {
+				walk(child, absPos)
+			}
+		case fyne.Widget:
+			for _, child := range test.WidgetRenderer(node).Objects() {
+				walk(child, absPos)
+			}
+		}
+	}
+
+	walk(root, fyne.NewPos(0, 0))
+	return found, foundPos
+}
+
+func isFynePrimaryClickTarget(obj fyne.CanvasObject) bool {
+	switch obj.(type) {
+	case fyne.Tappable, fyne.SecondaryTappable, fyne.DoubleTappable, fyne.Focusable, desktop.Mouseable:
+		return true
+	default:
+		return false
+	}
+}
+
+func objectCenterOnCanvas(obj fyne.CanvasObject) fyne.Position {
+	pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(obj)
+	size := obj.Size()
+	return fyne.NewPos(pos.X+size.Width/2, pos.Y+size.Height/2)
+}
+
+func newRenderedFileListDragTestFixture(t *testing.T) (*FileManager, []fileinfo.FileInfo, *[]func(), *[][]string) {
+	t.Helper()
+
+	tmp := t.TempDir()
+	pathA := filepath.Join(tmp, "a.txt")
+	pathB := filepath.Join(tmp, "b.txt")
+	for _, p := range []string{pathA, pathB} {
+		if err := writeTestFile(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := []fileinfo.FileInfo{
+		{Name: "a.txt", Path: pathA, Size: 123, Modified: time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)},
+		{Name: "b.txt", Path: pathB, Size: 456, Modified: time.Date(2026, 12, 6, 10, 5, 0, 0, time.UTC)},
+	}
+
+	app := test.NewApp()
+	t.Cleanup(app.Quit)
+
+	cfg := config.Default()
+	var queued []func()
+	var nativeCalls [][]string
+	fm := &FileManager{
+		browser:      newTestBrowser(testBrowserOptions{files: files, cursorPath: pathA}),
+		config:       cfg,
+		customTheme:  customtheme.NewCustomTheme(cfg, nil),
+		windowActive: true,
+		queueFileDragFn: func(fn func()) {
+			queued = append(queued, fn)
+		},
+		startNativeFileDragFn: func(_ uintptr, paths []string) error {
+			copied := append([]string(nil), paths...)
+			nativeCalls = append(nativeCalls, copied)
+			return nil
+		},
+	}
+	fm.fileListItemHeight = fm.newFileListRow().MinSize().Height
+	fm.fileList = ui.NewFileList(fm.FileCount, fm.newFileListRow, fm.updateFileListRow)
+	fm.fileList.SetOnPrimaryPressChange(fm.handleFileListPrimaryPressChange)
+	fm.fileList.OnSelected = func(id widget.ListItemID) {
+		fm.selectFileListRow(int(id))
+	}
+	fm.fileListView = ui.NewKeySink(
+		fm.fileList,
+		nil,
+		ui.WithTabCapture(true),
+		ui.WithTapFocus(true),
+		ui.WithPrimaryPressChange(fm.handleFileListPrimaryPressChange),
+	)
+
+	win := app.NewWindow("rendered-drag-test")
+	win.SetPadded(false)
+	win.SetContent(fm.fileListView)
+	win.Resize(fyne.NewSize(640, 240))
+	fm.window = &fakeNativeDragWindow{Window: win, hwnd: 1}
+	fm.fileList.Refresh()
+
+	return fm, files, &queued, &nativeCalls
+}
+
+func TestStartFileDragCancelsQueuedDragWhenReleasedAndPressedOnTimestampColumn(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("native file drag is Windows-only")
+	}
+
+	fm, _, queued, nativeCalls := newRenderedFileListDragTestFixture(t)
+	rowA := fm.fileListRows[0]
+	rowB := fm.fileListRows[1]
+	if rowA == nil || rowB == nil {
+		t.Fatalf("rendered rows missing: rowA=%v rowB=%v", rowA, rowB)
+	}
+
+	root := fm.window.Canvas().Content()
+
+	// 1. Start dragging A by its filename so its drag callback is queued.
+	namePosA := objectCenterOnCanvas(rowA.NameLabel)
+	hitNameA, relNameA := findHitTargetAtPosition(root, namePosA, isFynePrimaryClickTarget)
+	if hitNameA != rowA.NameLabel {
+		t.Fatalf("hit at A filename = %T, want *ui.FileNameLabel", hitNameA)
+	}
+	hitNameA.(desktop.Mouseable).MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: namePosA, Position: relNameA},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	movedPosA := fyne.NewPos(namePosA.X+10, namePosA.Y)
+	rowA.NameLabel.MouseMoved(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: movedPosA, Position: fyne.NewPos(relNameA.X+10, relNameA.Y)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	if len(*queued) != 1 {
+		t.Fatalf("queued callbacks = %d, want 1", len(*queued))
+	}
+
+	// 2. Release primary button over A's size/modification-time column,
+	//    then press and hold over B's size/modification-time column before A's callback runs.
+	infoPosA := objectCenterOnCanvas(rowA.InfoLabel)
+	hitInfoA, relInfoA := findHitTargetAtPosition(root, infoPosA, isFynePrimaryClickTarget)
+	if hitInfoA != rowA {
+		t.Fatalf("hit at A timestamp column = %T, want *ui.FileListRow", hitInfoA)
+	}
+	hitInfoA.(desktop.Mouseable).MouseUp(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: infoPosA, Position: relInfoA},
+		Button:     desktop.MouseButtonPrimary,
+	})
+
+	infoPosB := objectCenterOnCanvas(rowB.InfoLabel)
+	hitInfoB, relInfoB := findHitTargetAtPosition(root, infoPosB, isFynePrimaryClickTarget)
+	if hitInfoB != rowB {
+		t.Fatalf("hit at B timestamp column = %T, want *ui.FileListRow", hitInfoB)
+	}
+	hitInfoB.(desktop.Mouseable).MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: infoPosB, Position: relInfoB},
+		Button:     desktop.MouseButtonPrimary,
+	})
+
+	// 3. Run A's queued callback; native drag entry point must never be called for A.
+	(*queued)[0]()
+	if len(*nativeCalls) != 0 {
+		t.Fatalf("native drag calls = %#v, want 0 after releasing over A timestamp column", *nativeCalls)
+	}
+
+	// Finishing B's click on the timestamp column still selects row B (moves cursor without marking).
+	hitInfoB.(desktop.Mouseable).MouseUp(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: infoPosB, Position: relInfoB},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	hitInfoB.(fyne.Tappable).Tapped(&fyne.PointEvent{AbsolutePosition: infoPosB, Position: relInfoB})
+	if got := fm.GetCurrentCursorIndex(); got != 1 {
+		t.Fatalf("cursor index = %d, want 1 after tapping B timestamp column", got)
+	}
+	if selected := fm.GetSelectedFiles(); len(selected) != 0 {
+		t.Fatalf("selected = %#v, want timestamp click to move cursor without marking", selected)
+	}
+
+	// Verify hover hit testing on the timestamp column still reaches the parent list item (not FileListRow).
+	hoverTarget, _ := findHitTargetAtPosition(root, infoPosB, func(obj fyne.CanvasObject) bool {
+		_, ok := obj.(desktop.Hoverable)
+		return ok
+	})
+	if hoverTarget == nil || hoverTarget == rowB {
+		t.Fatalf("hover target at timestamp column = %T, want parent list item hoverable", hoverTarget)
+	}
+}
+
+func TestStartFileDragCancelsQueuedDragWhenReleasedInEmptyListSpace(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("native file drag is Windows-only")
+	}
+
+	fm, _, queued, nativeCalls := newRenderedFileListDragTestFixture(t)
+	rowA := fm.fileListRows[0]
+	rowB := fm.fileListRows[1]
+	root := fm.window.Canvas().Content()
+
+	namePosA := objectCenterOnCanvas(rowA.NameLabel)
+	rowA.NameLabel.MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: namePosA},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	rowA.NameLabel.MouseMoved(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(namePosA.X+10, namePosA.Y)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	if len(*queued) != 1 {
+		t.Fatalf("queued callbacks = %d, want 1", len(*queued))
+	}
+
+	// Release in empty list space below the rows (hits FileList).
+	emptyPos := fyne.NewPos(200, 200)
+	hitEmpty, relEmpty := findHitTargetAtPosition(root, emptyPos, isFynePrimaryClickTarget)
+	if hitEmpty != fm.fileList {
+		t.Fatalf("hit in empty list space = %T, want *ui.FileList", hitEmpty)
+	}
+	hitEmpty.(desktop.Mouseable).MouseUp(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: emptyPos, Position: relEmpty},
+		Button:     desktop.MouseButtonPrimary,
+	})
+
+	// Press and hold in empty list space (or B's timestamp column), then run A's stale callback.
+	hitEmpty.(desktop.Mouseable).MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: emptyPos, Position: relEmpty},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	infoPosB := objectCenterOnCanvas(rowB.InfoLabel)
+	hitInfoB, relInfoB := findHitTargetAtPosition(root, infoPosB, isFynePrimaryClickTarget)
+	hitInfoB.(desktop.Mouseable).MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: infoPosB, Position: relInfoB},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	(*queued)[0]()
+
+	if len(*nativeCalls) != 0 {
+		t.Fatalf("native drag calls = %#v, want 0 after releasing in empty list space", *nativeCalls)
 	}
 }
 

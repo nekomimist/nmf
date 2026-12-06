@@ -22,7 +22,7 @@ import (
 type FileManager struct {
 	window                fyne.Window
 	browser               *browser.Model
-	fileList              *widget.List
+	fileList              *ui.FileList
 	listArea              *fyne.Container
 	fileListView          *ui.KeySink
 	fileListItemHeight    float32

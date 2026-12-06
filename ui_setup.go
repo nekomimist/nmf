@@ -40,11 +40,12 @@ func (fm *FileManager) setupUI() {
 
 	// Create file list
 	fm.fileListItemHeight = fm.newFileListRow().MinSize().Height
-	fm.fileList = widget.NewList(
+	fm.fileList = ui.NewFileList(
 		fm.FileCount,
 		fm.newFileListRow,
 		fm.updateFileListRow,
 	)
+	fm.fileList.SetOnPrimaryPressChange(fm.handleFileListPrimaryPressChange)
 
 	// Hide separators for compact spacing if itemSpacing is small
 	if fm.config.UI.ItemSpacing <= 2 {
@@ -53,14 +54,7 @@ func (fm *FileManager) setupUI() {
 
 	// Handle cursor movement (both mouse and keyboard)
 	fm.fileList.OnSelected = func(id widget.ListItemID) {
-		debugPrint("FileManager: List selected id=%d active=%t focused=%s path=%q",
-			id, fm.windowActive, focusedObjectLabel(fm.window), fm.GetCurrentPath())
-		fm.SetCursorByIndex(id)
-		// Clear list selection to avoid double cursor effect when switching back to keyboard
-		fm.fileList.UnselectAll()
-		// Keep focus on the KeySink so Tab does not move focus
-		fm.FocusFileList()
-		fm.RefreshCursor()
+		fm.selectFileListRow(int(id))
 	}
 
 	// Fyne buttons clear canvas focus before running their callback. Restore
@@ -145,6 +139,7 @@ func (fm *FileManager) setupUI() {
 		ui.WithTabCapture(true),
 		ui.WithTapFocus(true),
 		ui.WithFocusChanged(fm.setWindowActive),
+		ui.WithPrimaryPressChange(fm.handleFileListPrimaryPressChange),
 	)
 	fm.window.SetContent(fm.fileListView)
 	fm.setupDropHandler()

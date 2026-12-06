@@ -95,7 +95,7 @@ func newParentFallbackTestFileManager(state *config.State) *FileManager {
 			NavigationHistory: config.NavigationHistoryConfig{MaxEntries: 20},
 			CursorMemory:      config.CursorMemoryConfig{MaxEntries: 20},
 		}},
-		fileList: widget.NewList(
+		fileList: ui.NewFileList(
 			func() int { return 0 },
 			func() fyne.CanvasObject { return widget.NewLabel("") },
 			func(widget.ListItemID, fyne.CanvasObject) {},
