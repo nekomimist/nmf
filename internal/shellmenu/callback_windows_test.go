@@ -3,6 +3,7 @@
 package shellmenu
 
 import (
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync/atomic"
@@ -171,5 +172,18 @@ func TestMenuOwnerNativeLifecycle(t *testing.T) {
 	owners[1].destroy()
 	if getMenuOwnerData(second) != nil || owners[1].hwnd != 0 || owners[1].data != nil {
 		t.Fatal("owner cleanup left native window or menu state attached")
+	}
+}
+
+func TestStartFileDragCancelsWhenPrimaryMouseButtonAlreadyReleased(t *testing.T) {
+	prev := primaryMouseButtonDown
+	primaryMouseButtonDown = func() bool { return false }
+	t.Cleanup(func() {
+		primaryMouseButtonDown = prev
+	})
+
+	file := filepath.Join(t.TempDir(), "dragged.txt")
+	if err := StartFileDrag(1, []string{file}); err != nil {
+		t.Fatalf("StartFileDrag returned error when button released: %v", err)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"nmf/internal/fileinfo"
+	"nmf/internal/ui"
 )
 
 func newMouseListTestFileManager(t *testing.T) *FileManager {
@@ -22,7 +23,7 @@ func newMouseListTestFileManager(t *testing.T) *FileManager {
 	}
 	return &FileManager{
 		browser: newTestBrowser(testBrowserOptions{files: files}),
-		fileList: widget.NewList(
+		fileList: ui.NewFileList(
 			func() int { return len(files) },
 			func() fyne.CanvasObject { return widget.NewLabel("") },
 			func(widget.ListItemID, fyne.CanvasObject) {},

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/widget"
 
 	"nmf/internal/keymanager"
@@ -12,11 +13,12 @@ import (
 // and can capture Tab or reclaim taps on passive content.
 type KeySink struct {
 	widget.BaseWidget
-	Content    fyne.CanvasObject
-	km         *keymanager.KeyManager
-	acceptTab  bool
-	focusOnTap bool
-	onFocus    func(bool)
+	Content              fyne.CanvasObject
+	km                   *keymanager.KeyManager
+	acceptTab            bool
+	focusOnTap           bool
+	onFocus              func(bool)
+	onPrimaryPressChange func(bool)
 }
 
 // KeySinkOption customizes KeySink behavior.
@@ -33,6 +35,12 @@ func WithTapFocus(on bool) KeySinkOption { return func(k *KeySink) { k.focusOnTa
 // WithFocusChanged sets a callback invoked when the sink gains or loses focus.
 func WithFocusChanged(callback func(bool)) KeySinkOption {
 	return func(k *KeySink) { k.onFocus = callback }
+}
+
+// WithPrimaryPressChange sets a callback invoked on primary mouse down/up over
+// passive content owned by the sink.
+func WithPrimaryPressChange(callback func(bool)) KeySinkOption {
+	return func(k *KeySink) { k.onPrimaryPressChange = callback }
 }
 
 // NewKeySink creates a new KeySink wrapping the given content.
@@ -126,6 +134,26 @@ func (k *KeySink) Tapped(_ *fyne.PointEvent) {
 	}
 	if c := app.Driver().CanvasForObject(k); c != nil {
 		c.Focus(k)
+	}
+}
+
+// MouseDown implements desktop.Mouseable for passive areas owned by the sink.
+func (k *KeySink) MouseDown(ev *desktop.MouseEvent) {
+	if ev.Button != desktop.MouseButtonPrimary {
+		return
+	}
+	if k.onPrimaryPressChange != nil {
+		k.onPrimaryPressChange(true)
+	}
+}
+
+// MouseUp implements desktop.Mouseable for passive areas owned by the sink.
+func (k *KeySink) MouseUp(ev *desktop.MouseEvent) {
+	if ev.Button != desktop.MouseButtonPrimary {
+		return
+	}
+	if k.onPrimaryPressChange != nil {
+		k.onPrimaryPressChange(false)
 	}
 }
 

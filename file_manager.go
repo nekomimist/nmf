@@ -22,7 +22,7 @@ import (
 type FileManager struct {
 	window                fyne.Window
 	browser               *browser.Model
-	fileList              *widget.List
+	fileList              *ui.FileList
 	listArea              *fyne.Container
 	fileListView          *ui.KeySink
 	fileListItemHeight    float32
@@ -40,6 +40,11 @@ type FileManager struct {
 	cursorItemUpdateSeq   uint64          // Latest cursor refresh sequence observed by the list UpdateItem callback
 	cursorMoveDirection   int             // Pending vertical cursor movement: -1 up, 0 none, +1 down
 	cursorAnchor          cursorRowAnchor // Last visible row object for shell menu positioning
+	fileDragPending       bool            // UI thread only; true while a native file drag callback is queued
+	fileDragRunning       bool            // UI thread only; true while native DoDragDrop is running
+	fileDragGeneration    uint64          // UI thread only; invalidated when a queued drag is canceled
+	queueFileDragFn       func(func())
+	startNativeFileDragFn func(uintptr, []string) error
 	config                *config.Config
 	lastFilter            *config.FilterEntry // This window's toggle-back pattern.
 	state                 *config.State

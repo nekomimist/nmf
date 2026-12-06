@@ -8,6 +8,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"nmf/internal/fileinfo"
+	"nmf/internal/ui"
 )
 
 func TestApplyChangesRefreshesVisibleListing(t *testing.T) {
@@ -17,7 +18,7 @@ func TestApplyChangesRefreshesVisibleListing(t *testing.T) {
 		{Name: "file.txt", Path: "/tmp/file.txt", Size: 1},
 	}})}
 	var displayedSize int64
-	fm.fileList = widget.NewList(fm.FileCount,
+	fm.fileList = ui.NewFileList(fm.FileCount,
 		func() fyne.CanvasObject { return widget.NewLabel("") },
 		func(id widget.ListItemID, _ fyne.CanvasObject) { displayedSize = fm.GetFiles()[id].Size },
 	)

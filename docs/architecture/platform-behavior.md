@@ -87,9 +87,14 @@ Outbound file drag is implemented for Windows only:
 
 - UI trigger: the file icon and file name widgets record `MouseDown` and start
   the drag from `MouseMoved` after a distance threshold.
-- File collection and validation: `drag_source_ui.go`.
+- File collection and validation: `drag_source_ui.go`. Dragging a marked item
+  drags all visible marked items in the window and moves the cursor to the
+  dragged row. Dragging an unmarked valid item clears marks in that window,
+  moves the cursor to the dragged row, and drags only that item.
 - Native Shell drag loop: `internal/shellmenu.StartFileDrag` in
-  `shellmenu_windows.go`.
+  `shellmenu_windows.go`, queued via `fyne.Do` so any mark/cursor repaint
+  completes before `DoDragDrop` blocks the main thread (and canceled if the
+  primary mouse button was already released).
 - Non-Windows stub: `shellmenu_other.go`.
 
 Only copy effects are advertised to the Shell, so NMF does not remove source

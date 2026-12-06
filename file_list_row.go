@@ -55,6 +55,10 @@ func (fm *FileManager) updateFileListRow(id widget.ListItemID, obj fyne.CanvasOb
 	}
 
 	// Set callbacks for the file currently assigned to this recycled row.
+	row.SetOnTapped(func() {
+		fm.selectFileListRow(index)
+	})
+	row.SetOnPrimaryPressChange(fm.handleFileListPrimaryPressChange)
 	row.Icon.SetOnTapped(func() {
 		debugPrint("FileManager: Icon tapped path=%s dir=%t", fileInfo.Path, fileInfo.IsDir)
 		if fileInfo.IsDir {
@@ -65,6 +69,7 @@ func (fm *FileManager) updateFileListRow(id widget.ListItemID, obj fyne.CanvasOb
 		debugPrint("FileManager: Icon dragged path=%s", fileInfo.Path)
 		fm.StartFileDrag(fileInfo)
 	})
+	row.Icon.SetOnPrimaryPressChange(fm.handleFileListPrimaryPressChange)
 
 	textColor := fileinfo.GetTextColor(fileInfo.FileType, fm.customTheme)
 	row.NameLabel.SetFile(fileInfo.Name, textColor, fileInfo.Status == fileinfo.StatusDeleted)
@@ -77,6 +82,7 @@ func (fm *FileManager) updateFileListRow(id widget.ListItemID, obj fyne.CanvasOb
 		debugPrint("FileManager: File name dragged path=%s", fileInfo.Path)
 		fm.StartFileDrag(fileInfo)
 	})
+	row.NameLabel.SetOnPrimaryPressChange(fm.handleFileListPrimaryPressChange)
 
 	row.InfoLabel.SetText(formatFileListRowInfo(fileInfo))
 

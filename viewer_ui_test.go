@@ -211,7 +211,7 @@ func newFileViewerSessionTestManager(files []fileinfo.FileInfo) *FileManager {
 	fm := &FileManager{
 		browser: newTestBrowser(testBrowserOptions{files: files}),
 	}
-	fm.fileList = widget.NewList(
+	fm.fileList = ui.NewFileList(
 		fm.FileCount,
 		func() fyne.CanvasObject { return widget.NewLabel("") },
 		func(widget.ListItemID, fyne.CanvasObject) {},
