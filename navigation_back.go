@@ -22,13 +22,7 @@ type directoryNavigation struct {
 // so repeated activation continues toward older directories instead of
 // alternating between two paths.
 func (fm *FileManager) HistoryBack() {
-	target, ok := fm.peekNavigationBack()
-	if fm.directoryListingState == directoryListingDriveUnavailable {
-		drives := fileinfo.CurrentDriveLetters()
-		for ok && drives.MissingDrive(target) != "" && fm.discardNavigationBackTarget(target) {
-			target, ok = fm.peekNavigationBack()
-		}
-	}
+	target, ok := fm.nextNavigationBackTarget(fileinfo.CurrentDriveLetters())
 	if !ok {
 		debugPrint("FileManager: HistoryBack stack empty")
 		return
@@ -38,6 +32,16 @@ func (fm *FileManager) HistoryBack() {
 		kind:   directoryNavigationBack,
 		target: target,
 	})
+}
+
+func (fm *FileManager) nextNavigationBackTarget(drives fileinfo.DriveLetters) (string, bool) {
+	target, ok := fm.peekNavigationBack()
+	if fm != nil && fm.directoryListingState == directoryListingDriveUnavailable {
+		for ok && drives.MissingDrive(target) != "" && fm.discardNavigationBackTarget(target) {
+			target, ok = fm.peekNavigationBack()
+		}
+	}
+	return target, ok
 }
 
 func (fm *FileManager) peekNavigationBack() (string, bool) {

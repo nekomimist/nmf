@@ -217,7 +217,8 @@ Long-running UI actions:
   status notice. Access, authentication, and network errors stop the search.
   A failed refresh leaves the listing navigation-only. If its Windows drive
   letter has disappeared, the window clears the listing, keeps the path for
-  retry, and allows Back, Home, History Jump, and Edit Path.
+  retry, disables same-drive parent/root navigation, and allows Back, Home,
+  History Jump, Edit Path, Directory Tree, and Directory Jump.
   [View the unavailable-drive screen](../images/unavailable-drive.png).
   Copy/move/extract jobs require the destination root to be an existing
   directory; they never create a mistyped destination tree implicitly.

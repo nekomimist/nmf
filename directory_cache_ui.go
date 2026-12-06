@@ -69,8 +69,14 @@ func (fm *FileManager) mainScreenCommandAllowed(commandID string) bool {
 		return true
 	}
 	switch commandID {
-	case keymanager.CommandHistoryShow, keymanager.CommandPathEdit:
+	case keymanager.CommandHistoryShow,
+		keymanager.CommandPathEdit,
+		keymanager.CommandTreeShow,
+		keymanager.CommandDirectoryJumpShow:
 		return fm.directoryListingState == directoryListingDriveUnavailable || fm.directoryListingState == directoryListingCachedStale
+	case keymanager.CommandParentDirectory,
+		keymanager.CommandRootDirectory:
+		return fm.directoryListingState != directoryListingDriveUnavailable
 	case keymanager.CommandCursorUp,
 		keymanager.CommandCursorDown,
 		keymanager.CommandCursorPageUp,
@@ -79,8 +85,6 @@ func (fm *FileManager) mainScreenCommandAllowed(commandID string) bool {
 		keymanager.CommandCursorLast,
 		keymanager.CommandOpen,
 		keymanager.CommandHistoryBack,
-		keymanager.CommandParentDirectory,
-		keymanager.CommandRootDirectory,
 		keymanager.CommandRefresh,
 		keymanager.CommandHome,
 		keymanager.CommandDescribeBindings,

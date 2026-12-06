@@ -119,11 +119,28 @@ func TestCachedListingCommandPolicy(t *testing.T) {
 		keymanager.CommandSortShow,
 		keymanager.CommandDeletePermanent,
 		keymanager.CommandHistoryShow,
+		keymanager.CommandPathEdit,
+		keymanager.CommandTreeShow,
+		keymanager.CommandDirectoryJumpShow,
 		keymanager.CommandJobsShow,
 		"user.custom",
 	} {
 		if fm.mainScreenCommandAllowed(commandID) {
 			t.Errorf("command %q should be blocked for cached navigation", commandID)
+		}
+	}
+
+	fm.directoryListingState = directoryListingCachedStale
+	for _, commandID := range []string{
+		keymanager.CommandHistoryShow,
+		keymanager.CommandPathEdit,
+		keymanager.CommandTreeShow,
+		keymanager.CommandDirectoryJumpShow,
+		keymanager.CommandParentDirectory,
+		keymanager.CommandRootDirectory,
+	} {
+		if !fm.mainScreenCommandAllowed(commandID) {
+			t.Errorf("command %q should be allowed for stale cached listing", commandID)
 		}
 	}
 }
