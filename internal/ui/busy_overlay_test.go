@@ -14,11 +14,11 @@ import (
 
 type busyOverlayTheme struct{}
 
-func (busyOverlayTheme) GetCustomColor(colorType string) color.RGBA {
+func (busyOverlayTheme) GetCustomColor(colorType string) color.NRGBA {
 	if colorType == customtheme.ColorBusyOverlayBackground {
-		return color.RGBA{0, 0, 0, 96}
+		return color.NRGBA{0, 0, 0, 96}
 	}
-	return color.RGBA{}
+	return color.NRGBA{}
 }
 
 func TestBusyOverlayLongTextDoesNotExpandMinWidth(t *testing.T) {

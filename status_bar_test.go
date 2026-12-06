@@ -269,10 +269,10 @@ func TestUpdateStatusBarUsesOverlayForDirectoryCacheState(t *testing.T) {
 	if got := fm.statusLabel.Text; strings.Contains(got, "Cached listing") {
 		t.Fatalf("normal status text %q includes cache state", got)
 	}
-	if got, want := color.RGBAModel.Convert(badge.background.FillColor), color.Color(themeProvider.GetCustomColor(customtheme.ColorSearchOverlayBackground)); got != want {
+	if got, want := color.NRGBAModel.Convert(badge.background.FillColor), color.Color(themeProvider.GetCustomColor(customtheme.ColorSearchOverlayBackground)); got != want {
 		t.Fatalf("cache badge background = %v, want search overlay background %v", got, want)
 	}
-	if got, want := color.RGBAModel.Convert(badge.theme.Color(fynetheme.ColorNameForeground, fynetheme.VariantLight)), color.Color(themeProvider.GetCustomColor(customtheme.ColorSearchOverlayForeground)); got != want {
+	if got, want := color.NRGBAModel.Convert(badge.theme.Color(fynetheme.ColorNameForeground, fynetheme.VariantLight)), color.Color(themeProvider.GetCustomColor(customtheme.ColorSearchOverlayForeground)); got != want {
 		t.Fatalf("cache badge foreground = %v, want search overlay foreground %v", got, want)
 	}
 	if got, want := badge.content.Position().X, badge.container.Size().Width-badge.content.MinSize().Width; got != want {

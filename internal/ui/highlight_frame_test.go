@@ -13,11 +13,11 @@ import (
 
 type highlightFrameTheme struct{}
 
-func (highlightFrameTheme) GetCustomColor(name string) color.RGBA {
+func (highlightFrameTheme) GetCustomColor(name string) color.NRGBA {
 	if name == customtheme.ColorCopyMoveOpenDestination {
-		return color.RGBA{R: 11, G: 22, B: 33, A: 244}
+		return color.NRGBA{R: 11, G: 22, B: 33, A: 244}
 	}
-	return color.RGBA{}
+	return color.NRGBA{}
 }
 
 func TestHighlightFrameUsesConfiguredColorAndClears(t *testing.T) {
@@ -28,7 +28,7 @@ func TestHighlightFrameUsesConfiguredColorAndClears(t *testing.T) {
 	if frame.IsHighlighted() {
 		t.Fatal("new highlight frame should be inactive")
 	}
-	if got := color.RGBAModel.Convert(frame.border.StrokeColor).(color.RGBA); got.A != 0 {
+	if got := color.NRGBAModel.Convert(frame.border.StrokeColor).(color.NRGBA); got.A != 0 {
 		t.Fatalf("inactive stroke color = %#v, want transparent", got)
 	}
 
@@ -37,7 +37,7 @@ func TestHighlightFrameUsesConfiguredColorAndClears(t *testing.T) {
 	if !frame.IsHighlighted() {
 		t.Fatal("highlight frame should be active")
 	}
-	if got, want := color.RGBAModel.Convert(frame.border.StrokeColor).(color.RGBA), (color.RGBA{R: 11, G: 22, B: 33, A: 244}); got != want {
+	if got, want := color.NRGBAModel.Convert(frame.border.StrokeColor).(color.NRGBA), (color.NRGBA{R: 11, G: 22, B: 33, A: 244}); got != want {
 		t.Fatalf("active stroke color = %#v, want %#v", got, want)
 	}
 	if frame.border.StrokeWidth != highlightFrameStrokeWidth {
@@ -46,7 +46,7 @@ func TestHighlightFrameUsesConfiguredColorAndClears(t *testing.T) {
 
 	frame.SetHighlighted(false)
 
-	if got := color.RGBAModel.Convert(frame.border.StrokeColor).(color.RGBA); got.A != 0 {
+	if got := color.NRGBAModel.Convert(frame.border.StrokeColor).(color.NRGBA); got.A != 0 {
 		t.Fatalf("cleared stroke color = %#v, want transparent", got)
 	}
 }

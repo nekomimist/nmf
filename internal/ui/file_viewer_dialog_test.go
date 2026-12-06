@@ -1108,8 +1108,8 @@ func TestFileViewerTextGridSelectionUsesLineEditSelectionColor(t *testing.T) {
 	if !ok {
 		t.Fatalf("selection background = %T, want *canvas.Rectangle", grid.selectionBG.Objects[0])
 	}
-	got := color.RGBAModel.Convert(background.FillColor)
-	want := color.RGBAModel.Convert(color.RGBA{5, 6, 7, 8})
+	got := color.NRGBAModel.Convert(background.FillColor)
+	want := color.NRGBAModel.Convert(color.NRGBA{5, 6, 7, 8})
 	if got != want {
 		t.Fatalf("selection color = %#v, want lineEditSelection %#v", got, want)
 	}
@@ -1635,19 +1635,19 @@ func TestFileViewerDialogSearchAndLineEntriesUseLineEditColors(t *testing.T) {
 	defer d.CancelDialog()
 
 	variant := app.Settings().ThemeVariant()
-	wantCursor := color.RGBAModel.Convert(color.RGBA{1, 2, 3, 4})
-	wantSelection := color.RGBAModel.Convert(color.RGBA{5, 6, 7, 8})
+	wantCursor := color.NRGBAModel.Convert(color.NRGBA{1, 2, 3, 4})
+	wantSelection := color.NRGBAModel.Convert(color.NRGBA{5, 6, 7, 8})
 	for name, entry := range map[string]*IMEEntry{"search": d.search, "line": d.jump} {
-		if got := color.RGBAModel.Convert(entry.Theme().Color(fynetheme.ColorNamePrimary, variant)); got != wantCursor {
+		if got := color.NRGBAModel.Convert(entry.Theme().Color(fynetheme.ColorNamePrimary, variant)); got != wantCursor {
 			t.Fatalf("%s entry primary = %#v, want lineEditCursor %#v", name, got, wantCursor)
 		}
-		if got := color.RGBAModel.Convert(entry.Theme().Color(fynetheme.ColorNameSelection, variant)); got != wantSelection {
+		if got := color.NRGBAModel.Convert(entry.Theme().Color(fynetheme.ColorNameSelection, variant)); got != wantSelection {
 			t.Fatalf("%s entry selection = %#v, want lineEditSelection %#v", name, got, wantSelection)
 		}
 		w.Canvas().Focus(entry)
 		renderer := test.WidgetRenderer(entry).(*lineEditEntryRenderer)
 		renderer.Refresh()
-		if got := color.RGBAModel.Convert(renderer.caret.FillColor); got != wantCursor {
+		if got := color.NRGBAModel.Convert(renderer.caret.FillColor); got != wantCursor {
 			t.Fatalf("%s entry caret = %#v, want lineEditCursor %#v", name, got, wantCursor)
 		}
 	}

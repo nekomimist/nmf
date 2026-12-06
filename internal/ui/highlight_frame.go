@@ -18,7 +18,7 @@ const (
 	dialogHighlightFrameStrokeWidth float32 = 2
 )
 
-var defaultHighlightFrameColor = color.RGBA{R: 30, G: 120, B: 80, A: 255}
+var defaultHighlightFrameColor = color.NRGBA{R: 30, G: 120, B: 80, A: 255}
 
 // HighlightFrame draws the shared open-directory accent around its bounds.
 type HighlightFrame struct {

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fix semi-transparent custom theme colors (such as added/modified/deleted file
+  highlights, marked-row selection tint, configured `[r, g, b, a]` color
+  overrides, and alpha-dimmed cursors) washing out into shifted hues by storing
+  them as non-premultiplied `NRGBA` values instead of premultiplied `RGBA`.
 - Dragging an unmarked file out of NMF now clears existing marks in that window,
   moves the cursor to the dragged item, and drags only that item. Dragging a
   marked item continues to drag all marked items in the window while moving the

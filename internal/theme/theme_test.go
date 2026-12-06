@@ -100,8 +100,8 @@ func TestCustomThemeFyneBackedAppColorDefaults(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := color.RGBAModel.Convert(customTheme.GetCustomColor(tt.color))
-			want := color.RGBAModel.Convert(tt.want)
+			got := color.NRGBAModel.Convert(customTheme.GetCustomColor(tt.color))
+			want := color.NRGBAModel.Convert(tt.want)
 			if got != want {
 				t.Fatalf("%s = %#v, want %#v", tt.color, got, want)
 			}
@@ -190,8 +190,50 @@ func TestCustomThemeFyneBackedAppColorOverrides(t *testing.T) {
 	}
 	customTheme := &CustomTheme{config: cfg}
 
-	if got, want := customTheme.GetCustomColor(ColorDialogListCursor), (color.RGBA{9, 8, 7, 6}); got != want {
+	if got, want := customTheme.GetCustomColor(ColorDialogListCursor), (color.NRGBA{9, 8, 7, 6}); got != want {
 		t.Fatalf("dialog list cursor = %#v, want %#v", got, want)
+	}
+}
+
+func TestCustomThemeTranslucentColorsStayStraightAlpha(t *testing.T) {
+	cfg := &config.Config{
+		Theme: config.ThemeConfig{
+			Dark: true,
+			Colors: map[string]config.ThemeColorConfig{
+				ColorStatusModified: {
+					Value: &config.ThemeColorValue{RGBA: [4]uint8{0xe0, 0x30, 0x90, 0x40}, IsRGBA: true},
+				},
+			},
+		},
+	}
+	customTheme := &CustomTheme{config: cfg}
+
+	tests := []struct {
+		name      string
+		colorName string
+		want      color.NRGBA
+	}{
+		{name: "default added", colorName: ColorStatusAdded, want: color.NRGBA{0x22, 0xc5, 0x5e, 0x40}},
+		{name: "default selection", colorName: ColorSelectionBackground, want: color.NRGBA{0x3b, 0x82, 0xf6, 0x52}},
+		{name: "configured override", colorName: ColorStatusModified, want: color.NRGBA{0xe0, 0x30, 0x90, 0x40}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := customTheme.GetCustomColor(tt.colorName)
+			if got != tt.want {
+				t.Fatalf("%s = %#v, want %#v", tt.colorName, got, tt.want)
+			}
+			// Round-tripping through color.NRGBAModel must preserve the hue instead
+			// of un-premultiplying and clamping channels that exceed alpha.
+			if roundTrip := color.NRGBAModel.Convert(got).(color.NRGBA); roundTrip != tt.want {
+				t.Fatalf("%s NRGBAModel round-trip = %#v, want %#v", tt.colorName, roundTrip, tt.want)
+			}
+			r, g, b, a := got.RGBA()
+			if r > a || g > a || b > a {
+				t.Fatalf("%s premultiplied RGBA() = (%d,%d,%d,%d), channels must not exceed alpha", tt.colorName, r, g, b, a)
+			}
+		})
 	}
 }
 
@@ -217,20 +259,20 @@ func TestScopedOverrideThemes(t *testing.T) {
 	customTheme := &CustomTheme{config: cfg}
 
 	lineEditTheme := NewLineEditOverrideTheme(theme.LightTheme(), customTheme)
-	if got, want := lineEditTheme.Color(theme.ColorNamePrimary, theme.VariantLight), (color.RGBA{1, 2, 3, 4}); got != want {
+	if got, want := lineEditTheme.Color(theme.ColorNamePrimary, theme.VariantLight), (color.NRGBA{1, 2, 3, 4}); got != want {
 		t.Fatalf("line edit primary = %#v, want %#v", got, want)
 	}
-	if got, want := lineEditTheme.Color(theme.ColorNameSelection, theme.VariantLight), (color.RGBA{5, 6, 7, 8}); got != want {
+	if got, want := lineEditTheme.Color(theme.ColorNameSelection, theme.VariantLight), (color.NRGBA{5, 6, 7, 8}); got != want {
 		t.Fatalf("line edit selection = %#v, want %#v", got, want)
 	}
 
 	listTheme := NewDialogListOverrideTheme(theme.LightTheme(), customTheme)
-	if got, want := listTheme.Color(theme.ColorNameSelection, theme.VariantLight), (color.RGBA{9, 10, 11, 12}); got != want {
+	if got, want := listTheme.Color(theme.ColorNameSelection, theme.VariantLight), (color.NRGBA{9, 10, 11, 12}); got != want {
 		t.Fatalf("dialog list selection = %#v, want %#v", got, want)
 	}
 
 	menuTheme := NewMenuOverrideTheme(theme.LightTheme(), customTheme)
-	if got, want := menuTheme.Color(theme.ColorNameFocus, theme.VariantLight), (color.RGBA{13, 14, 15, 16}); got != want {
+	if got, want := menuTheme.Color(theme.ColorNameFocus, theme.VariantLight), (color.NRGBA{13, 14, 15, 16}); got != want {
 		t.Fatalf("menu focus = %#v, want %#v", got, want)
 	}
 }

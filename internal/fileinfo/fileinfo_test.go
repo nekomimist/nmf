@@ -117,24 +117,24 @@ func readDirEntry(t *testing.T, dir string, name string) os.DirEntry {
 // mockThemeColorProvider implements ThemeColorProvider for testing
 type mockThemeColorProvider struct{}
 
-func (m *mockThemeColorProvider) GetCustomColor(colorType string) color.RGBA {
+func (m *mockThemeColorProvider) GetCustomColor(colorType string) color.NRGBA {
 	switch colorType {
 	case "fileRegular":
-		return color.RGBA{R: 220, G: 220, B: 220, A: 255}
+		return color.NRGBA{R: 220, G: 220, B: 220, A: 255}
 	case "fileDirectory":
-		return color.RGBA{R: 135, G: 206, B: 250, A: 255}
+		return color.NRGBA{R: 135, G: 206, B: 250, A: 255}
 	case "fileSymlink":
-		return color.RGBA{R: 255, G: 165, B: 0, A: 255}
+		return color.NRGBA{R: 255, G: 165, B: 0, A: 255}
 	case "fileHidden":
-		return color.RGBA{R: 105, G: 105, B: 105, A: 255}
+		return color.NRGBA{R: 105, G: 105, B: 105, A: 255}
 	case "statusAdded":
-		return color.RGBA{R: 0, G: 200, B: 0, A: 80}
+		return color.NRGBA{R: 0, G: 200, B: 0, A: 80}
 	case "statusDeleted":
-		return color.RGBA{R: 128, G: 128, B: 128, A: 60}
+		return color.NRGBA{R: 128, G: 128, B: 128, A: 60}
 	case "statusModified":
-		return color.RGBA{R: 255, G: 200, B: 0, A: 80}
+		return color.NRGBA{R: 255, G: 200, B: 0, A: 80}
 	default:
-		return color.RGBA{R: 0, G: 0, B: 0, A: 0}
+		return color.NRGBA{R: 0, G: 0, B: 0, A: 0}
 	}
 }
 
@@ -143,12 +143,12 @@ func TestGetTextColor(t *testing.T) {
 
 	testCases := []struct {
 		fileType FileType
-		expected color.RGBA
+		expected color.NRGBA
 	}{
-		{FileTypeRegular, color.RGBA{R: 220, G: 220, B: 220, A: 255}},
-		{FileTypeDirectory, color.RGBA{R: 135, G: 206, B: 250, A: 255}},
-		{FileTypeSymlink, color.RGBA{R: 255, G: 165, B: 0, A: 255}},
-		{FileTypeHidden, color.RGBA{R: 105, G: 105, B: 105, A: 255}},
+		{FileTypeRegular, color.NRGBA{R: 220, G: 220, B: 220, A: 255}},
+		{FileTypeDirectory, color.NRGBA{R: 135, G: 206, B: 250, A: 255}},
+		{FileTypeSymlink, color.NRGBA{R: 255, G: 165, B: 0, A: 255}},
+		{FileTypeHidden, color.NRGBA{R: 105, G: 105, B: 105, A: 255}},
 	}
 
 	for _, tc := range testCases {
@@ -164,12 +164,12 @@ func TestGetStatusBackgroundColor(t *testing.T) {
 
 	testCases := []struct {
 		status   FileStatus
-		expected *color.RGBA
+		expected *color.NRGBA
 	}{
 		{StatusNormal, nil},
-		{StatusAdded, &color.RGBA{R: 0, G: 200, B: 0, A: 80}},
-		{StatusDeleted, &color.RGBA{R: 128, G: 128, B: 128, A: 60}},
-		{StatusModified, &color.RGBA{R: 255, G: 200, B: 0, A: 80}},
+		{StatusAdded, &color.NRGBA{R: 0, G: 200, B: 0, A: 80}},
+		{StatusDeleted, &color.NRGBA{R: 128, G: 128, B: 128, A: 60}},
+		{StatusModified, &color.NRGBA{R: 255, G: 200, B: 0, A: 80}},
 	}
 
 	for _, tc := range testCases {

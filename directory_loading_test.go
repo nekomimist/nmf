@@ -23,8 +23,8 @@ import (
 
 type directoryLoadingTheme struct{}
 
-func (directoryLoadingTheme) GetCustomColor(string) color.RGBA {
-	return color.RGBA{A: 255}
+func (directoryLoadingTheme) GetCustomColor(string) color.NRGBA {
+	return color.NRGBA{A: 255}
 }
 
 func TestIsParentDirectoryNavigationDistinguishesReload(t *testing.T) {

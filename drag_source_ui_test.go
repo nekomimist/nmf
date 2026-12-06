@@ -312,7 +312,7 @@ func newQueuedDragTestFixture(t *testing.T) (*FileManager, []fileinfo.FileInfo, 
 }
 
 func bindTestFileNameLabel(fm *FileManager, index int, fi fileinfo.FileInfo) *ui.FileNameLabel {
-	label := ui.NewFileNameLabel(fi.Name, color.RGBA{})
+	label := ui.NewFileNameLabel(fi.Name, color.NRGBA{})
 	label.SetOnTapped(func(mod fyne.KeyModifier) {
 		fm.handleFileNameClick(index, fi, mod)
 	})

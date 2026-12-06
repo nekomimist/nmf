@@ -206,7 +206,7 @@ func (r *tappableIconRenderer) Destroy() {}
 type FileNameLabel struct {
 	widget.BaseWidget
 	name                 string
-	color                color.RGBA
+	color                color.NRGBA
 	deleted              bool
 	text                 *canvas.Text
 	onTapped             func(fyne.KeyModifier)
@@ -219,7 +219,7 @@ type FileNameLabel struct {
 	pressModifier        fyne.KeyModifier
 }
 
-func NewFileNameLabel(name string, textColor color.RGBA) *FileNameLabel {
+func NewFileNameLabel(name string, textColor color.NRGBA) *FileNameLabel {
 	label := &FileNameLabel{
 		name:  name,
 		color: textColor,
@@ -231,7 +231,7 @@ func NewFileNameLabel(name string, textColor color.RGBA) *FileNameLabel {
 	return label
 }
 
-func (l *FileNameLabel) SetFile(name string, textColor color.RGBA, deleted bool) {
+func (l *FileNameLabel) SetFile(name string, textColor color.NRGBA, deleted bool) {
 	l.name = name
 	l.color = textColor
 	l.deleted = deleted

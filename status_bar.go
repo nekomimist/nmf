@@ -242,7 +242,7 @@ func newMainStatusBar(
 	)
 	statsRow := container.NewBorder(nil, nil, leftGroup, rightGroup, storageLabel)
 
-	accentColor := color.Color(color.RGBA{R: 0x3b, G: 0x82, B: 0xf6, A: 0xff})
+	accentColor := color.Color(color.NRGBA{R: 0x3b, G: 0x82, B: 0xf6, A: 0xff})
 	if themeProvider != nil {
 		accentColor = themeProvider.Color(fynetheme.ColorNamePrimary, statusThemeVariant())
 	}

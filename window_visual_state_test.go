@@ -15,11 +15,11 @@ import (
 
 type visualStateTheme struct{}
 
-func (visualStateTheme) GetCustomColor(colorType string) color.RGBA {
+func (visualStateTheme) GetCustomColor(colorType string) color.NRGBA {
 	if colorType == customtheme.ColorCursor {
-		return color.RGBA{R: 10, G: 20, B: 30, A: 200}
+		return color.NRGBA{R: 10, G: 20, B: 30, A: 200}
 	}
-	return color.RGBA{}
+	return color.NRGBA{}
 }
 
 type visualStateInputHandler struct {
@@ -40,7 +40,7 @@ func TestInactiveCursorThemeDimsCursorAlphaOnly(t *testing.T) {
 	theme := inactiveCursorTheme{base: visualStateTheme{}}
 
 	cursor := theme.GetCustomColor(customtheme.ColorCursor)
-	if cursor != (color.RGBA{R: 10, G: 20, B: 30, A: 76}) {
+	if cursor != (color.NRGBA{R: 10, G: 20, B: 30, A: 76}) {
 		t.Fatalf("inactive cursor color = %#v, want alpha-dimmed cursor", cursor)
 	}
 

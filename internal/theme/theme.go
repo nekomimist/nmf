@@ -40,7 +40,7 @@ var (
 		ColorMenuCursor:        fynetheme.ColorNameFocus,
 	}
 
-	lightAppColorDefaults = map[string]color.RGBA{
+	lightAppColorDefaults = map[string]color.NRGBA{
 		ColorFileRegular:             {0x1f, 0x23, 0x28, 0xff},
 		ColorFileDirectory:           {0x1d, 0x4e, 0xd8, 0xff},
 		ColorFileSymlink:             {0xb4, 0x53, 0x09, 0xff},
@@ -55,7 +55,7 @@ var (
 		ColorSearchOverlayForeground: {0x1f, 0x23, 0x28, 0xff},
 		ColorBusyOverlayBackground:   {0, 0, 0, 96},
 	}
-	darkAppColorDefaults = map[string]color.RGBA{
+	darkAppColorDefaults = map[string]color.NRGBA{
 		ColorFileRegular:             {0xec, 0xec, 0xef, 0xff},
 		ColorFileDirectory:           {0x60, 0xa5, 0xfa, 0xff},
 		ColorFileSymlink:             {0xf5, 0x9e, 0x0b, 0xff},
@@ -309,12 +309,12 @@ func (t *CustomTheme) Size(name fyne.ThemeSizeName) float32 {
 }
 
 // GetCustomColor returns app-specific colors based on the current theme.
-func (t *CustomTheme) GetCustomColor(colorType string) color.RGBA {
+func (t *CustomTheme) GetCustomColor(colorType string) color.NRGBA {
 	return t.GetCustomColorForVariant(colorType, t.config.Theme.Dark)
 }
 
 // GetCustomColorForVariant resolves an app-specific color for a theme variant.
-func (t *CustomTheme) GetCustomColorForVariant(colorType string, dark bool) color.RGBA {
+func (t *CustomTheme) GetCustomColorForVariant(colorType string, dark bool) color.NRGBA {
 	defaults := lightAppColorDefaults
 	variant := fynetheme.VariantLight
 	if dark {
@@ -325,9 +325,9 @@ func (t *CustomTheme) GetCustomColorForVariant(colorType string, dark bool) colo
 	if !ok {
 		fyneColorName, ok := fyneAppColorDefaults[colorType]
 		if !ok {
-			return color.RGBA{0, 0, 0, 0}
+			return color.NRGBA{0, 0, 0, 0}
 		}
-		fallback = color.RGBAModel.Convert(t.colorForVariant(fyneColorName, dark)).(color.RGBA)
+		fallback = color.NRGBAModel.Convert(t.colorForVariant(fyneColorName, dark)).(color.NRGBA)
 	}
 	if t == nil || t.config == nil || t.config.Theme.Colors == nil {
 		return fallback
@@ -364,21 +364,21 @@ func (t *CustomTheme) GetCustomColorForVariant(colorType string, dark bool) colo
 	return resolved
 }
 
-func (t *CustomTheme) resolveConfiguredColor(value config.ThemeColorValue, variant fyne.ThemeVariant) (color.RGBA, bool) {
+func (t *CustomTheme) resolveConfiguredColor(value config.ThemeColorValue, variant fyne.ThemeVariant) (color.NRGBA, bool) {
 	if value.IsRGBA {
-		return color.RGBA{value.RGBA[0], value.RGBA[1], value.RGBA[2], value.RGBA[3]}, true
+		return color.NRGBA{value.RGBA[0], value.RGBA[1], value.RGBA[2], value.RGBA[3]}, true
 	}
 	name := strings.TrimSpace(value.Name)
 	if name == "" {
-		return color.RGBA{}, false
+		return color.NRGBA{}, false
 	}
 	if colorName, ok := fyneColorNames[name]; ok {
-		return color.RGBAModel.Convert(t.colorForVariant(colorName, variant == fynetheme.VariantDark)).(color.RGBA), true
+		return color.NRGBAModel.Convert(t.colorForVariant(colorName, variant == fynetheme.VariantDark)).(color.NRGBA), true
 	}
 	if primaryColorNames[name] {
-		return color.RGBAModel.Convert(fynetheme.PrimaryColorNamed(name)).(color.RGBA), true
+		return color.NRGBAModel.Convert(fynetheme.PrimaryColorNamed(name)).(color.NRGBA), true
 	}
-	return color.RGBA{}, false
+	return color.NRGBA{}, false
 }
 
 const (
@@ -446,7 +446,7 @@ func (t *paddingOverrideTheme) Size(name fyne.ThemeSizeName) float32 {
 
 // NewLineEditOverrideTheme returns a scoped theme for line edit dialogs.
 func NewLineEditOverrideTheme(base fyne.Theme, themeProvider interface {
-	GetCustomColor(string) color.RGBA
+	GetCustomColor(string) color.NRGBA
 }) fyne.Theme {
 	return newColorOverrideTheme(base, map[fyne.ThemeColorName]color.Color{
 		fynetheme.ColorNamePrimary:   themeProvider.GetCustomColor(ColorLineEditCursor),
@@ -456,7 +456,7 @@ func NewLineEditOverrideTheme(base fyne.Theme, themeProvider interface {
 
 // NewDialogListOverrideTheme returns a scoped theme for dialog cursor lists.
 func NewDialogListOverrideTheme(base fyne.Theme, themeProvider interface {
-	GetCustomColor(string) color.RGBA
+	GetCustomColor(string) color.NRGBA
 }) fyne.Theme {
 	return newColorOverrideTheme(base, map[fyne.ThemeColorName]color.Color{
 		fynetheme.ColorNameSelection: themeProvider.GetCustomColor(ColorDialogListCursor),
@@ -465,7 +465,7 @@ func NewDialogListOverrideTheme(base fyne.Theme, themeProvider interface {
 
 // NewMenuOverrideTheme returns a scoped theme for command menu cursor rows.
 func NewMenuOverrideTheme(base fyne.Theme, themeProvider interface {
-	GetCustomColor(string) color.RGBA
+	GetCustomColor(string) color.NRGBA
 }) fyne.Theme {
 	return newColorOverrideTheme(base, map[fyne.ThemeColorName]color.Color{
 		fynetheme.ColorNameFocus: themeProvider.GetCustomColor(ColorMenuCursor),

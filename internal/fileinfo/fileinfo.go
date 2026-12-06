@@ -65,7 +65,7 @@ func DetermineFileType(path string, name string, isDir bool) FileType {
 }
 
 // GetTextColor returns the text color based on file type
-func GetTextColor(fileType FileType, themeProvider ThemeColorProvider) color.RGBA {
+func GetTextColor(fileType FileType, themeProvider ThemeColorProvider) color.NRGBA {
 	switch fileType {
 	case FileTypeDirectory:
 		return themeProvider.GetCustomColor(customtheme.ColorFileDirectory)
@@ -80,12 +80,12 @@ func GetTextColor(fileType FileType, themeProvider ThemeColorProvider) color.RGB
 
 // ThemeColorProvider provides custom theme colors
 type ThemeColorProvider interface {
-	GetCustomColor(colorType string) color.RGBA
+	GetCustomColor(colorType string) color.NRGBA
 }
 
 // GetStatusBackgroundColor returns the background color based on file status
 // Returns nil for normal status (no background)
-func GetStatusBackgroundColor(status FileStatus, themeProvider ThemeColorProvider) *color.RGBA {
+func GetStatusBackgroundColor(status FileStatus, themeProvider ThemeColorProvider) *color.NRGBA {
 	switch status {
 	case StatusAdded:
 		color := themeProvider.GetCustomColor(customtheme.ColorStatusAdded)

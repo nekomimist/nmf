@@ -88,16 +88,16 @@ type FileListRow struct {
 	onTapped             func()
 	onPrimaryPressChange func(bool)
 	hasStatus            bool
-	statusColor          color.RGBA
+	statusColor          color.NRGBA
 	selected             bool
-	selectionColor       color.RGBA
+	selectionColor       color.NRGBA
 	cursor               bool
-	cursorColor          color.RGBA
+	cursorColor          color.NRGBA
 }
 
 // NewFileListRow creates a reusable file-list row with fixed content and
 // decoration layers.
-func NewFileListRow(cursorStyle config.CursorStyleConfig, nameColor color.RGBA) *FileListRow {
+func NewFileListRow(cursorStyle config.CursorStyleConfig, nameColor color.NRGBA) *FileListRow {
 	icon := NewTappableIcon(theme.FolderIcon(), nil)
 	name := NewFileNameLabel("filename", nameColor)
 	info := widget.NewLabel("info")
@@ -201,22 +201,22 @@ func (r *FileListRow) MouseUp(ev *desktop.MouseEvent) {
 // SetDecorations updates the row's status, selection, and cursor state.
 // The renderer keeps its CanvasObject identities stable across calls.
 func (r *FileListRow) SetDecorations(
-	statusColor *color.RGBA,
+	statusColor *color.NRGBA,
 	selected bool,
-	selectionColor color.RGBA,
+	selectionColor color.NRGBA,
 	cursor bool,
-	cursorColor color.RGBA,
+	cursorColor color.NRGBA,
 ) {
 	hasStatus := statusColor != nil
-	nextStatusColor := color.RGBA{}
+	nextStatusColor := color.NRGBA{}
 	if hasStatus {
 		nextStatusColor = *statusColor
 	}
-	nextSelectionColor := color.RGBA{}
+	nextSelectionColor := color.NRGBA{}
 	if selected {
 		nextSelectionColor = selectionColor
 	}
-	nextCursorColor := color.RGBA{}
+	nextCursorColor := color.NRGBA{}
 	if cursor {
 		nextCursorColor = cursorColor
 	}
@@ -241,8 +241,8 @@ func (r *FileListRow) SetDecorations(
 
 // SetCursor updates only the cursor decoration, preserving status and
 // selection state already assigned to this reusable row.
-func (r *FileListRow) SetCursor(cursor bool, cursorColor color.RGBA) {
-	nextCursorColor := color.RGBA{}
+func (r *FileListRow) SetCursor(cursor bool, cursorColor color.NRGBA) {
+	nextCursorColor := color.NRGBA{}
 	if cursor {
 		nextCursorColor = cursorColor
 	}
@@ -307,13 +307,13 @@ type fileListRowRenderer struct {
 	cursorLeft       *canvas.Rectangle
 	cursorRight      *canvas.Rectangle
 
-	statusFill           color.RGBA
-	selectionFill        color.RGBA
-	cursorBackgroundFill color.RGBA
-	cursorTopFill        color.RGBA
-	cursorBottomFill     color.RGBA
-	cursorLeftFill       color.RGBA
-	cursorRightFill      color.RGBA
+	statusFill           color.NRGBA
+	selectionFill        color.NRGBA
+	cursorBackgroundFill color.NRGBA
+	cursorTopFill        color.NRGBA
+	cursorBottomFill     color.NRGBA
+	cursorLeftFill       color.NRGBA
+	cursorRightFill      color.NRGBA
 }
 
 func (r *fileListRowRenderer) Destroy() {}
@@ -355,7 +355,7 @@ func (r *fileListRowRenderer) Refresh() {
 }
 
 func (r *fileListRowRenderer) applyColors(refresh bool) {
-	transparent := color.RGBA{}
+	transparent := color.NRGBA{}
 	statusColor := transparent
 	if r.row.hasStatus {
 		statusColor = r.row.statusColor
@@ -420,12 +420,12 @@ func (r *fileListRowRenderer) cursorThickness() float32 {
 	return 2
 }
 
-func scaleAlpha(c color.RGBA, scale float32) color.RGBA {
+func scaleAlpha(c color.NRGBA, scale float32) color.NRGBA {
 	c.A = uint8(float32(c.A) * scale)
 	return c
 }
 
-func setRectangleColor(current *color.RGBA, rect *canvas.Rectangle, next color.RGBA, refresh bool) {
+func setRectangleColor(current *color.NRGBA, rect *canvas.Rectangle, next color.NRGBA, refresh bool) {
 	if *current == next {
 		return
 	}
