@@ -201,7 +201,7 @@ func TestCustomThemeTranslucentColorsStayStraightAlpha(t *testing.T) {
 			Dark: true,
 			Colors: map[string]config.ThemeColorConfig{
 				ColorStatusModified: {
-					Value: &config.ThemeColorValue{RGBA: [4]uint8{0xf5, 0x9e, 0x0b, 0x40}, IsRGBA: true},
+					Value: &config.ThemeColorValue{RGBA: [4]uint8{0xe0, 0x30, 0x90, 0x40}, IsRGBA: true},
 				},
 			},
 		},
@@ -215,7 +215,7 @@ func TestCustomThemeTranslucentColorsStayStraightAlpha(t *testing.T) {
 	}{
 		{name: "default added", colorName: ColorStatusAdded, want: color.NRGBA{0x22, 0xc5, 0x5e, 0x40}},
 		{name: "default selection", colorName: ColorSelectionBackground, want: color.NRGBA{0x3b, 0x82, 0xf6, 0x52}},
-		{name: "configured override", colorName: ColorStatusModified, want: color.NRGBA{0xf5, 0x9e, 0x0b, 0x40}},
+		{name: "configured override", colorName: ColorStatusModified, want: color.NRGBA{0xe0, 0x30, 0x90, 0x40}},
 	}
 
 	for _, tt := range tests {
