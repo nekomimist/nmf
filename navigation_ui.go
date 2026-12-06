@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"slices"
 	"sort"
 	"strings"
 
@@ -54,12 +55,8 @@ func (fm *FileManager) ShowNavigationHistoryDialog() {
 		openPathList,
 		fm.state.NavigationHistory.Pinned,
 		historyPaths,
+		fileinfo.CurrentDriveLetters(),
 	)
-
-	if len(enhancedPaths) == 0 {
-		debugPrint("FileManager: No navigation history available")
-		return
-	}
 
 	dialog := ui.NewNavigationHistoryDialog(
 		enhancedPaths,
@@ -91,7 +88,7 @@ func pinnedNavigationPathMap(paths []string) map[string]bool {
 	return result
 }
 
-func buildEnhancedNavigationHistoryPaths(currentPath string, openPaths []string, pinnedPaths []string, historyPaths []string) ([]string, map[string]bool) {
+func buildEnhancedNavigationHistoryPaths(currentPath string, openPaths []string, pinnedPaths []string, historyPaths []string, drives fileinfo.DriveLetters) ([]string, map[string]bool) {
 	enhancedPaths := []string{}
 	seen := map[string]bool{}
 	if currentPath != "" {
@@ -130,6 +127,9 @@ func buildEnhancedNavigationHistoryPaths(currentPath string, openPaths []string,
 		}
 	}
 
+	enhancedPaths = slices.DeleteFunc(enhancedPaths, func(path string) bool {
+		return drives.MissingDrive(path) != ""
+	})
 	return enhancedPaths, pinnedVisibleOnlyBecausePinned
 }
 
@@ -265,7 +265,7 @@ func (fm *FileManager) jumpToConfiguredDirectory(inputPath string) {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			debugPrint("FileManager: Error getting home directory: %v", err)
-			fm.ShowMessageDialog("フォルダを開けませんでした", err.Error())
+			fm.ShowMessageDialog("Could not open folder", err.Error())
 			return
 		}
 		path = strings.Replace(path, "~", home, 1)
@@ -275,7 +275,7 @@ func (fm *FileManager) jumpToConfiguredDirectory(inputPath string) {
 	if err != nil {
 		err = directoryInputError(inputPath, err)
 		debugPrint("FileManager: Invalid directory jump: %v", err)
-		fm.ShowMessageDialog("フォルダを開けませんでした", err.Error())
+		fm.ShowMessageDialog("Could not open folder", err.Error())
 		return
 	}
 

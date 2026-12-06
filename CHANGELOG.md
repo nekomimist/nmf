@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Hide paths on unassigned Windows drive letters in History Jump and the
+  Copy, Move, Extract, and Compare destination lists. Saved and pinned paths
+  reappear when the drive letter returns.
+- Refreshing a deleted folder opens its nearest available parent. If a Windows
+  drive has disappeared, the window clears the old listing and keeps the path
+  ready to retry after reconnection. History Jump and Edit Path remain available.
 - Fix semi-transparent custom theme colors (such as added/modified/deleted file
   highlights, marked-row selection tint, configured `[r, g, b, a]` color
   overrides, and alpha-dimmed cursors) washing out into shifted hues by storing

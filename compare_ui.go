@@ -30,7 +30,7 @@ func (fm *FileManager) ShowCompareDialog() {
 		}
 	}
 
-	dest := fm.buildDestinationCandidates()
+	dest := fm.buildDestinationCandidates(fileinfo.CurrentDriveLetters())
 	dlg := ui.NewCompareDialog(sourcePath, fileCount, directoryCount, dest, fm.keyManager, debugPrint, fm.searchMatchers)
 	dlg.SetDestinationWidthCache(&fm.destinationWidths)
 	openDest := destinationCandidateOpenMap(dest)

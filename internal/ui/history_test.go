@@ -6,8 +6,28 @@ import (
 
 	"fyne.io/fyne/v2/test"
 
+	"nmf/internal/keymanager"
 	"nmf/internal/search"
 )
+
+func TestEmptyNavigationHistoryAcceptsTypedPath(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	debug := func(string, ...interface{}) {}
+	km := keymanager.NewKeyManager(debug)
+	d := NewNavigationHistoryDialog(nil, nil, nil, nil, nil, km, debug, search.NewPlainProvider())
+	var selected string
+	d.ShowDialog(app.NewWindow("history"), func(path string) { selected = path })
+	if !d.emptyLabel.Visible() || d.listScroller.Visible() {
+		t.Fatal("empty history did not show its empty-state label")
+	}
+	dir := t.TempDir()
+	d.searchEntry.SetText(dir)
+	d.AcceptSelection()
+	if selected != dir {
+		t.Fatalf("selected = %q, want typed path %q", selected, dir)
+	}
+}
 
 func TestNavigationHistoryBackspaceRemovesUTF8Rune(t *testing.T) {
 	dialog := NewNavigationHistoryDialog(

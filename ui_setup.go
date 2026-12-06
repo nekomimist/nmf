@@ -71,9 +71,7 @@ func (fm *FileManager) setupUI() {
 			home, _ := os.UserHomeDir()
 			fm.LoadDirectory(home)
 		}),
-		toolbarAction(theme.ViewRefreshIcon(), keymanager.CommandRefresh, func() {
-			fm.LoadDirectory(fm.GetCurrentPath())
-		}),
+		toolbarAction(theme.ViewRefreshIcon(), keymanager.CommandRefresh, fm.RefreshDirectory),
 		toolbarAction(theme.FolderIcon(), keymanager.CommandTreeShow, func() {
 			fm.ShowDirectoryTreeDialog()
 		}),
@@ -107,10 +105,12 @@ func (fm *FileManager) setupUI() {
 	fm.headerBar.SetAccentActive(fm.windowActive)
 	// Subscribe to job updates to update indicator
 	fm.jobsUnsub = fm.jobManager().Subscribe(func() { fyne.Do(fm.onJobsUpdated) })
+	fm.unavailableDriveLabel = widget.NewLabelWithStyle("", fyne.TextAlignCenter, fyne.TextStyle{})
+	fm.unavailableDriveLabel.Hide()
 	fm.listArea = container.NewBorder(
 		fm.searchOverlay.GetContainer(), // Pushes the file list down while active so row 0 stays visible
 		nil, nil, nil,
-		fm.fileList,
+		container.NewStack(fm.fileList, container.NewCenter(fm.unavailableDriveLabel)),
 	)
 	mainContent := container.NewBorder(
 		fm.headerBar,

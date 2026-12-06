@@ -563,9 +563,7 @@ func (mh *MainScreenKeyHandler) rootDirectory(CommandContext) {
 }
 
 func (mh *MainScreenKeyHandler) refreshDirectory(CommandContext) {
-	currentPath := mh.dependencies.Directory.GetCurrentPath()
-	mh.dependencies.Directory.SaveCursorPosition(currentPath)
-	mh.dependencies.Directory.LoadDirectory(currentPath)
+	mh.dependencies.Directory.RefreshDirectory()
 }
 
 func (mh *MainScreenKeyHandler) homeDirectory(CommandContext) {

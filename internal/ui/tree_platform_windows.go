@@ -4,11 +4,8 @@
 package ui
 
 import (
-	"os"
 	"path/filepath"
-	"sort"
 	"strings"
-	"syscall"
 
 	"nmf/internal/fileinfo"
 )
@@ -32,44 +29,20 @@ func IsVirtualRoot(path string) bool {
 func getAvailableDrives() []string {
 	var drives []string
 
-	// Get drive bitmask using Windows API
-	driveMask, err := getDrivesBitmask()
-	if err != nil {
-		// Fallback: try common drive letters
-		for _, letter := range "ABCDEFGHIJKLMNOPQRSTUVWXYZ" {
-			drive := string(letter) + ":\\"
-			if _, err := os.Stat(drive); err == nil {
-				drives = append(drives, drive)
+	letters := fileinfo.CurrentDriveLetters()
+	for _, letter := range "ABCDEFGHIJKLMNOPQRSTUVWXYZ" {
+		drive := string(letter) + ":\\"
+		if letters.MissingDrive(drive) != "" {
+			continue
+		}
+		if letters == 0 {
+			if _, err := fileinfo.StatPortable(drive); err != nil {
+				continue
 			}
 		}
-		return drives
+		drives = append(drives, drive)
 	}
-
-	// Convert bitmask to drive letters
-	for i := 0; i < 26; i++ {
-		if driveMask&(1<<uint(i)) != 0 {
-			driveLetter := string('A' + rune(i))
-			drive := driveLetter + ":\\"
-			drives = append(drives, drive)
-		}
-	}
-
-	// Sort drives alphabetically
-	sort.Strings(drives)
 	return drives
-}
-
-// getDrivesBitmask uses Windows API to get available drives as a bitmask
-func getDrivesBitmask() (uint32, error) {
-	kernel32 := syscall.NewLazyDLL("kernel32.dll")
-	getLogicalDrives := kernel32.NewProc("GetLogicalDrives")
-
-	ret, _, err := getLogicalDrives.Call()
-	if ret == 0 {
-		return 0, err
-	}
-
-	return uint32(ret), nil
 }
 
 // GetPlatformSpecificChildren returns children for platform-specific paths
@@ -103,7 +76,7 @@ func IsPlatformDirectory(path string) (bool, bool) {
 
 	// For drive letters, check if they exist
 	if len(path) == 3 && path[1] == ':' && path[2] == '\\' {
-		if _, err := os.Stat(path); err == nil {
+		if _, err := fileinfo.StatPortable(path); err == nil {
 			return true, true
 		}
 		return false, true

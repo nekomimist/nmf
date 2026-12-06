@@ -18,6 +18,7 @@ const (
 	directoryListingFresh directoryListingState = iota
 	directoryListingCachedRefreshing
 	directoryListingCachedStale
+	directoryListingDriveUnavailable
 )
 
 func (fm *FileManager) ensureDirectoryCache() *browser.DirectoryCache {
@@ -39,6 +40,9 @@ func (fm *FileManager) setDirectoryListingState(state directoryListingState) {
 		return
 	}
 	fm.directoryListingState = state
+	if previous == directoryListingDriveUnavailable && fm.unavailableDriveLabel != nil {
+		fm.unavailableDriveLabel.Hide()
+	}
 	fm.onDirectoryListingStateChanged(previous, state)
 }
 
@@ -65,6 +69,8 @@ func (fm *FileManager) mainScreenCommandAllowed(commandID string) bool {
 		return true
 	}
 	switch commandID {
+	case keymanager.CommandHistoryShow, keymanager.CommandPathEdit:
+		return fm.directoryListingState == directoryListingDriveUnavailable || fm.directoryListingState == directoryListingCachedStale
 	case keymanager.CommandCursorUp,
 		keymanager.CommandCursorDown,
 		keymanager.CommandCursorPageUp,

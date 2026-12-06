@@ -16,6 +16,12 @@ const (
 	driveRemote    = 4
 )
 
+// CurrentDriveLetters enumerates assigned letters without probing any paths.
+func CurrentDriveLetters() DriveLetters {
+	mask, _ := windows.GetLogicalDrives() // Zero on failure.
+	return DriveLetters(mask)
+}
+
 func classifyLocalPath(p string) (PathClass, error) {
 	root := filepath.VolumeName(p)
 	if root == "" {

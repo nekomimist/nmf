@@ -15,6 +15,7 @@ import (
 
 	"nmf/internal/config"
 	"nmf/internal/fileinfo"
+	"nmf/internal/keymanager"
 	customtheme "nmf/internal/theme"
 	"nmf/internal/ui"
 )
@@ -398,7 +399,7 @@ func (fm *FileManager) updateStatusBar() {
 	}
 	interactive := !fm.directoryListingNavigationOnly()
 	if fm.pathDisplay != nil {
-		fm.pathDisplay.SetInteractive(interactive)
+		fm.pathDisplay.SetInteractive(fm.mainScreenCommandAllowed(keymanager.CommandPathEdit))
 	}
 	if fm.statusBarView != nil {
 		if fm.statusLabel != nil {
@@ -421,7 +422,7 @@ func (fm *FileManager) updateStatusBar() {
 }
 
 func (fm *FileManager) onDirectoryListingStateChanged(previous, state directoryListingState) {
-	if state == directoryListingFresh {
+	if state == directoryListingFresh || state == directoryListingDriveUnavailable {
 		fm.cacheStatusBadgeGen++
 		fm.cacheStatusBadgeReady = false
 		fm.updateStatusBar()
@@ -430,7 +431,7 @@ func (fm *FileManager) onDirectoryListingStateChanged(previous, state directoryL
 
 	// Entering a provisional view starts a new delay. A refreshing-to-stale
 	// transition keeps the same delay so a fast failure does not flash either.
-	if state == directoryListingCachedRefreshing || previous == directoryListingFresh {
+	if state == directoryListingCachedRefreshing || previous == directoryListingFresh || previous == directoryListingDriveUnavailable {
 		fm.startDirectoryCacheStatusBadgeDelay()
 		return
 	}
