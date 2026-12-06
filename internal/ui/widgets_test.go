@@ -280,3 +280,34 @@ func TestTappableIconSwitchesBetweenSharedImageAndResource(t *testing.T) {
 		t.Fatalf("resource after switch = %v, want folder icon", icon.icon.Resource)
 	}
 }
+
+func TestFileRowWidgetsReportPrimaryPressChangesOnly(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+
+	var labelEvents []bool
+	label := NewFileNameLabel("a.txt", color.RGBA{})
+	label.SetOnPrimaryPressChange(func(pressed bool) {
+		labelEvents = append(labelEvents, pressed)
+	})
+	label.MouseDown(&desktop.MouseEvent{Button: desktop.MouseButtonSecondary})
+	label.MouseUp(&desktop.MouseEvent{Button: desktop.MouseButtonSecondary})
+	label.MouseDown(&desktop.MouseEvent{Button: desktop.MouseButtonPrimary})
+	label.MouseUp(&desktop.MouseEvent{Button: desktop.MouseButtonPrimary})
+	if len(labelEvents) != 2 || !labelEvents[0] || labelEvents[1] {
+		t.Fatalf("label primary press events = %#v, want [true false]", labelEvents)
+	}
+
+	var iconEvents []bool
+	icon := NewTappableIcon(nil, nil)
+	icon.SetOnPrimaryPressChange(func(pressed bool) {
+		iconEvents = append(iconEvents, pressed)
+	})
+	icon.MouseDown(&desktop.MouseEvent{Button: desktop.MouseButtonSecondary})
+	icon.MouseUp(&desktop.MouseEvent{Button: desktop.MouseButtonSecondary})
+	icon.MouseDown(&desktop.MouseEvent{Button: desktop.MouseButtonPrimary})
+	icon.MouseUp(&desktop.MouseEvent{Button: desktop.MouseButtonPrimary})
+	if len(iconEvents) != 2 || !iconEvents[0] || iconEvents[1] {
+		t.Fatalf("icon primary press events = %#v, want [true false]", iconEvents)
+	}
+}

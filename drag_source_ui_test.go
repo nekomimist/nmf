@@ -1,12 +1,29 @@
 package main
 
 import (
+	"image/color"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver"
+	"fyne.io/fyne/v2/driver/desktop"
+	"fyne.io/fyne/v2/test"
+
 	"nmf/internal/fileinfo"
+	"nmf/internal/ui"
 )
+
+type fakeNativeDragWindow struct {
+	fyne.Window
+	hwnd uintptr
+}
+
+func (w *fakeNativeDragWindow) RunNative(fn func(any)) {
+	fn(driver.WindowsWindowContext{HWND: w.hwnd})
+}
 
 func TestPrepareDragSourceUsesAllSelectedWhenDraggedItemIsSelected(t *testing.T) {
 	tmp := t.TempDir()
@@ -208,7 +225,7 @@ func TestPrepareDragSourceRejectsInvalidUnmarkedItemWithoutClearingSelection(t *
 	}
 }
 
-func TestStartFileDragIgnoresReentrantCallWhileActive(t *testing.T) {
+func TestStartFileDragIgnoresReentrantCallWhilePendingOrRunning(t *testing.T) {
 	tmp := t.TempDir()
 	selectedPath := filepath.Join(tmp, "selected.txt")
 	draggedPath := filepath.Join(tmp, "dragged.txt")
@@ -219,25 +236,234 @@ func TestStartFileDragIgnoresReentrantCallWhileActive(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	for _, tc := range []struct {
+		name    string
+		pending bool
+		running bool
+	}{
+		{name: "pending", pending: true},
+		{name: "running", running: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fm := &FileManager{
+				browser: newTestBrowser(testBrowserOptions{
+					files: []fileinfo.FileInfo{
+						{Name: "selected.txt", Path: selectedPath},
+						{Name: "dragged.txt", Path: draggedPath},
+					},
+					cursorPath: selectedPath,
+					selected:   map[string]bool{selectedPath: true},
+				}),
+				fileDragPending: tc.pending,
+				fileDragRunning: tc.running,
+			}
+
+			fm.StartFileDrag(fileinfo.FileInfo{Name: "dragged.txt", Path: draggedPath})
+
+			if got := fm.GetCurrentCursorIndex(); got != 0 {
+				t.Fatalf("cursor index = %d, want unchanged 0 while drag active", got)
+			}
+			if selected := fm.GetSelectedFiles(); !selected[selectedPath] || len(selected) != 1 {
+				t.Fatalf("selected = %#v, want marks untouched while drag active", selected)
+			}
+		})
+	}
+}
+
+func newQueuedDragTestFixture(t *testing.T) (*FileManager, []fileinfo.FileInfo, *[]func(), *[][]string) {
+	t.Helper()
+
+	tmp := t.TempDir()
+	pathA := filepath.Join(tmp, "a.txt")
+	pathB := filepath.Join(tmp, "b.txt")
+	for _, p := range []string{pathA, pathB} {
+		if err := writeTestFile(p); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	files := []fileinfo.FileInfo{
+		{Name: "a.txt", Path: pathA},
+		{Name: "b.txt", Path: pathB},
+	}
+
+	app := test.NewApp()
+	t.Cleanup(app.Quit)
+
+	var queued []func()
+	var nativeCalls [][]string
 	fm := &FileManager{
-		browser: newTestBrowser(testBrowserOptions{
-			files: []fileinfo.FileInfo{
-				{Name: "selected.txt", Path: selectedPath},
-				{Name: "dragged.txt", Path: draggedPath},
-			},
-			cursorPath: selectedPath,
-			selected:   map[string]bool{selectedPath: true},
-		}),
-		fileDragActive: true,
+		window:  &fakeNativeDragWindow{Window: app.NewWindow("drag-test"), hwnd: 1},
+		browser: newTestBrowser(testBrowserOptions{files: files, cursorPath: pathA}),
+		queueFileDragFn: func(fn func()) {
+			queued = append(queued, fn)
+		},
+		startNativeFileDragFn: func(_ uintptr, paths []string) error {
+			copied := append([]string(nil), paths...)
+			nativeCalls = append(nativeCalls, copied)
+			return nil
+		},
+	}
+	return fm, files, &queued, &nativeCalls
+}
+
+func bindTestFileNameLabel(fm *FileManager, index int, fi fileinfo.FileInfo) *ui.FileNameLabel {
+	label := ui.NewFileNameLabel(fi.Name, color.RGBA{})
+	label.SetOnTapped(func(mod fyne.KeyModifier) {
+		fm.handleFileNameClick(index, fi, mod)
+	})
+	label.SetOnDragged(func() {
+		fm.StartFileDrag(fi)
+	})
+	label.SetOnPrimaryPressChange(fm.handleFileListPrimaryPressChange)
+	return label
+}
+
+func TestStartFileDragCancelsQueuedDragOnReleaseAndAllowsNextClick(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("native file drag is Windows-only")
 	}
 
-	fm.StartFileDrag(fileinfo.FileInfo{Name: "dragged.txt", Path: draggedPath})
+	fm, files, queued, nativeCalls := newQueuedDragTestFixture(t)
+	labelA := bindTestFileNameLabel(fm, 0, files[0])
+	labelB := bindTestFileNameLabel(fm, 1, files[1])
 
-	if got := fm.GetCurrentCursorIndex(); got != 0 {
-		t.Fatalf("cursor index = %d, want unchanged 0 while drag active", got)
+	// Queue drag from A.
+	labelA.MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(10, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	labelA.MouseMoved(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(20, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	if len(*queued) != 1 {
+		t.Fatalf("queued callbacks = %d, want 1", len(*queued))
 	}
-	if selected := fm.GetSelectedFiles(); !selected[selectedPath] || len(selected) != 1 {
-		t.Fatalf("selected = %#v, want marks untouched while drag active", selected)
+
+	// Release A, then press and click B before A's queued callback runs.
+	labelA.MouseUp(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(20, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	labelB.MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(10, 30)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	labelB.MouseUp(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(10, 30)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	labelB.Tapped(&fyne.PointEvent{})
+
+	// Run A's stale queued callback; it must not reach native drag.
+	(*queued)[0]()
+
+	if len(*nativeCalls) != 0 {
+		t.Fatalf("native drag calls = %#v, want none after A was released", *nativeCalls)
+	}
+	if got := fm.GetCurrentCursorIndex(); got != 1 {
+		t.Fatalf("cursor index = %d, want 1 after clicking B", got)
+	}
+	if selected := fm.GetSelectedFiles(); !selected[files[1].Path] || len(selected) != 1 {
+		t.Fatalf("selected = %#v, want B marked by click", selected)
+	}
+}
+
+func TestStartFileDragCancelsQueuedDragOnReleaseAndAllowsNextDrag(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("native file drag is Windows-only")
+	}
+
+	fm, files, queued, nativeCalls := newQueuedDragTestFixture(t)
+	labelA := bindTestFileNameLabel(fm, 0, files[0])
+	labelB := bindTestFileNameLabel(fm, 1, files[1])
+
+	// Queue drag from A, release A, then press and drag B before callbacks run.
+	labelA.MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(10, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	labelA.MouseMoved(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(20, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	labelA.MouseUp(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(20, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+
+	labelB.MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(10, 30)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	labelB.MouseMoved(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(20, 30)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	if len(*queued) != 2 {
+		t.Fatalf("queued callbacks = %d, want 2 (A canceled + B queued)", len(*queued))
+	}
+
+	// Running A's stale callback must be a no-op; running B's must drag only B.
+	(*queued)[0]()
+	if len(*nativeCalls) != 0 {
+		t.Fatalf("native drag calls after stale A callback = %#v, want none", *nativeCalls)
+	}
+	(*queued)[1]()
+	if len(*nativeCalls) != 1 || len((*nativeCalls)[0]) != 1 || (*nativeCalls)[0][0] != files[1].Path {
+		t.Fatalf("native drag calls = %#v, want single drag for B (%q)", *nativeCalls, files[1].Path)
+	}
+}
+
+func TestStartFileDragCancelsQueuedDragOnNextPressEvenIfReleaseMissedRow(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("native file drag is Windows-only")
+	}
+
+	fm, files, queued, nativeCalls := newQueuedDragTestFixture(t)
+	iconA := ui.NewTappableIcon(nil, nil)
+	iconA.SetOnDragged(func() { fm.StartFileDrag(files[0]) })
+	iconA.SetOnPrimaryPressChange(fm.handleFileListPrimaryPressChange)
+
+	iconB := ui.NewTappableIcon(nil, nil)
+	iconB.SetOnDragged(func() { fm.StartFileDrag(files[1]) })
+	iconB.SetOnPrimaryPressChange(fm.handleFileListPrimaryPressChange)
+
+	// Queue drag from A, simulate pointer release off-row (no MouseUp on A),
+	// then press B before A's callback runs.
+	iconA.MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(10, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	iconA.MouseMoved(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(20, 10)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	if len(*queued) != 1 {
+		t.Fatalf("queued callbacks = %d, want 1", len(*queued))
+	}
+
+	iconB.MouseDown(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(10, 30)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	(*queued)[0]()
+	if len(*nativeCalls) != 0 {
+		t.Fatalf("native drag calls after B press = %#v, want stale A canceled", *nativeCalls)
+	}
+
+	// B can still drag independently.
+	iconB.MouseMoved(&desktop.MouseEvent{
+		PointEvent: fyne.PointEvent{AbsolutePosition: fyne.NewPos(20, 30)},
+		Button:     desktop.MouseButtonPrimary,
+	})
+	if len(*queued) != 2 {
+		t.Fatalf("queued callbacks after B drag = %d, want 2", len(*queued))
+	}
+	(*queued)[1]()
+	if len(*nativeCalls) != 1 || len((*nativeCalls)[0]) != 1 || (*nativeCalls)[0][0] != files[1].Path {
+		t.Fatalf("native drag calls = %#v, want single drag for B (%q)", *nativeCalls, files[1].Path)
 	}
 }
 

@@ -14,15 +14,16 @@ import (
 // TappableIcon is a custom icon widget that can handle tap events
 type TappableIcon struct {
 	widget.BaseWidget
-	icon        *widget.Icon
-	raster      *canvas.Image
-	usingRaster bool
-	onTapped    func()
-	onDragged   func()
-	dragging    bool
-	pressed     bool
-	suppressTap bool
-	pressPos    fyne.Position
+	icon                 *widget.Icon
+	raster               *canvas.Image
+	usingRaster          bool
+	onTapped             func()
+	onDragged            func()
+	onPrimaryPressChange func(bool)
+	dragging             bool
+	pressed              bool
+	suppressTap          bool
+	pressPos             fyne.Position
 }
 
 // NewTappableIcon creates a new tappable icon widget
@@ -61,6 +62,9 @@ func (ti *TappableIcon) MouseDown(ev *desktop.MouseEvent) {
 	ti.dragging = false
 	ti.suppressTap = false
 	ti.pressPos = ev.AbsolutePosition
+	if ti.onPrimaryPressChange != nil {
+		ti.onPrimaryPressChange(true)
+	}
 }
 
 // MouseUp clears any pending native drag startup.
@@ -68,6 +72,9 @@ func (ti *TappableIcon) MouseUp(ev *desktop.MouseEvent) {
 	if ev.Button == desktop.MouseButtonPrimary {
 		ti.pressed = false
 		ti.dragging = false
+		if ti.onPrimaryPressChange != nil {
+			ti.onPrimaryPressChange(false)
+		}
 	}
 }
 
@@ -154,6 +161,11 @@ func (ti *TappableIcon) SetOnDragged(onDragged func()) {
 	ti.suppressTap = false
 }
 
+// SetOnPrimaryPressChange sets the callback invoked on primary mouse down/up.
+func (ti *TappableIcon) SetOnPrimaryPressChange(onChange func(bool)) {
+	ti.onPrimaryPressChange = onChange
+}
+
 // CreateRenderer creates the widget renderer
 func (ti *TappableIcon) CreateRenderer() fyne.WidgetRenderer {
 	return &tappableIconRenderer{
@@ -193,17 +205,18 @@ func (r *tappableIconRenderer) Destroy() {}
 // FileNameLabel draws a file name that shrinks to its assigned width.
 type FileNameLabel struct {
 	widget.BaseWidget
-	name          string
-	color         color.RGBA
-	deleted       bool
-	text          *canvas.Text
-	onTapped      func(fyne.KeyModifier)
-	onDragged     func()
-	dragging      bool
-	pressed       bool
-	suppressTap   bool
-	pressPos      fyne.Position
-	pressModifier fyne.KeyModifier
+	name                 string
+	color                color.RGBA
+	deleted              bool
+	text                 *canvas.Text
+	onTapped             func(fyne.KeyModifier)
+	onDragged            func()
+	onPrimaryPressChange func(bool)
+	dragging             bool
+	pressed              bool
+	suppressTap          bool
+	pressPos             fyne.Position
+	pressModifier        fyne.KeyModifier
 }
 
 func NewFileNameLabel(name string, textColor color.RGBA) *FileNameLabel {
@@ -248,6 +261,9 @@ func (l *FileNameLabel) MouseDown(ev *desktop.MouseEvent) {
 	l.suppressTap = false
 	l.pressPos = ev.AbsolutePosition
 	l.pressModifier = ev.Modifier
+	if l.onPrimaryPressChange != nil {
+		l.onPrimaryPressChange(true)
+	}
 }
 
 // MouseUp clears any pending drag startup.
@@ -255,6 +271,9 @@ func (l *FileNameLabel) MouseUp(ev *desktop.MouseEvent) {
 	if ev.Button == desktop.MouseButtonPrimary {
 		l.pressed = false
 		l.dragging = false
+		if l.onPrimaryPressChange != nil {
+			l.onPrimaryPressChange(false)
+		}
 	}
 }
 
@@ -305,6 +324,11 @@ func (l *FileNameLabel) SetOnDragged(onDragged func()) {
 	l.dragging = false
 	l.pressed = false
 	l.suppressTap = false
+}
+
+// SetOnPrimaryPressChange sets the callback invoked on primary mouse down/up.
+func (l *FileNameLabel) SetOnPrimaryPressChange(onChange func(bool)) {
+	l.onPrimaryPressChange = onChange
 }
 
 func (l *FileNameLabel) displayText(width float32) string {

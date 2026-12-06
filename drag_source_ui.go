@@ -20,8 +20,8 @@ type dragSourcePlan struct {
 }
 
 func (fm *FileManager) StartFileDrag(dragged fileinfo.FileInfo) {
-	if fm.fileDragActive {
-		debugPrint("FileManager: File drag source ignored: already active")
+	if fm.fileDragPending || fm.fileDragRunning {
+		debugPrint("FileManager: File drag source ignored: already active pending=%t running=%t", fm.fileDragPending, fm.fileDragRunning)
 		return
 	}
 	if fm.directoryListingNavigationOnly() {
@@ -53,26 +53,61 @@ func (fm *FileManager) StartFileDrag(dragged fileinfo.FileInfo) {
 	}
 
 	fm.applyDragSourceSelection(dragged, plan.clearSelection)
-	fm.fileDragActive = true
+	fm.fileDragGeneration++
+	gen := fm.fileDragGeneration
+	fm.fileDragPending = true
 
-	debugPrint("FileManager: File drag source queued sources=%d clearSelection=%t", len(plan.paths), plan.clearSelection)
+	debugPrint("FileManager: File drag source queued gen=%d sources=%d clearSelection=%t", gen, len(plan.paths), plan.clearSelection)
 	// Queue the blocking native DoDragDrop call onto the main loop so the
 	// current tick can finish drawSingleFrame() and paint the updated cursor
 	// and cleared marks before DoDragDrop takes over the thread.
-	fyne.Do(func() {
-		fm.runNativeFileDrag(nativeWindow, plan.paths)
+	queue := fm.queueFileDragFn
+	if queue == nil {
+		queue = fyne.Do
+	}
+	queue(func() {
+		fm.runNativeFileDrag(gen, nativeWindow, plan.paths)
 	})
 }
 
-func (fm *FileManager) runNativeFileDrag(nativeWindow driver.NativeWindow, paths []string) {
-	defer func() {
-		fm.fileDragActive = false
-	}()
+func (fm *FileManager) handleFileListPrimaryPressChange(pressed bool) {
+	if pressed {
+		fm.cancelPendingFileDrag("mouse-down")
+		return
+	}
+	fm.cancelPendingFileDrag("mouse-up")
+}
+
+func (fm *FileManager) cancelPendingFileDrag(reason string) {
+	if !fm.fileDragPending {
+		return
+	}
+	fm.fileDragPending = false
+	fm.fileDragGeneration++
+	debugPrint("FileManager: File drag source canceled reason=%s gen=%d", reason, fm.fileDragGeneration)
+}
+
+func (fm *FileManager) runNativeFileDrag(gen uint64, nativeWindow driver.NativeWindow, paths []string) {
+	if !fm.fileDragPending || fm.fileDragGeneration != gen {
+		debugPrint("FileManager: File drag source skipped stale gen=%d current=%d pending=%t", gen, fm.fileDragGeneration, fm.fileDragPending)
+		return
+	}
+	fm.fileDragPending = false
 	if fm.isWindowClosed() {
 		return
 	}
 
-	debugPrint("FileManager: File drag source starting sources=%d", len(paths))
+	fm.fileDragRunning = true
+	defer func() {
+		fm.fileDragRunning = false
+	}()
+
+	startDrag := fm.startNativeFileDragFn
+	if startDrag == nil {
+		startDrag = shellmenu.StartFileDrag
+	}
+
+	debugPrint("FileManager: File drag source starting gen=%d sources=%d", gen, len(paths))
 	var dragErr error
 	nativeWindow.RunNative(func(context any) {
 		winCtx, ok := context.(driver.WindowsWindowContext)
@@ -82,7 +117,7 @@ func (fm *FileManager) runNativeFileDrag(nativeWindow driver.NativeWindow, paths
 			return
 		}
 		debugPrint("FileManager: File drag native hwnd=%d", winCtx.HWND)
-		dragErr = shellmenu.StartFileDrag(winCtx.HWND, paths)
+		dragErr = startDrag(winCtx.HWND, paths)
 	})
 	resetNativeDragState(fm.window)
 	fm.focusFileList("file-drag-finished")
@@ -94,7 +129,7 @@ func (fm *FileManager) runNativeFileDrag(nativeWindow driver.NativeWindow, paths
 		debugPrint("FileManager: File drag source unsupported by native window")
 		return
 	}
-	debugPrint("FileManager: File drag source finished sources=%d", len(paths))
+	debugPrint("FileManager: File drag source finished gen=%d sources=%d", gen, len(paths))
 }
 
 func (fm *FileManager) prepareDragSource(dragged fileinfo.FileInfo) (dragSourcePlan, error) {
