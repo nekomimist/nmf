@@ -1,50 +1,51 @@
 module nmf
 
-go 1.26.0
+go 1.27.0
+
+toolchain go1.27.4
 
 require (
-	fyne.io/fyne/v2 v2.8.3-rc1
+	fyne.io/fyne/v2 v2.8.4
 	github.com/99designs/keyring v1.2.2
-	github.com/bmatcuk/doublestar/v4 v4.10.0
-	github.com/bodgit/sevenzip v1.6.1
+	github.com/bmatcuk/doublestar/v4 v4.10.7
+	github.com/bodgit/sevenzip v1.6.5
 	github.com/fswatcher/fswatcher v0.1.0
-	github.com/gen2brain/jxl v0.2.0
+	github.com/gen2brain/jxl v0.2.2
 	github.com/go-gl/glfw/v3.4/glfw v0.1.0-pre.2
 	github.com/go-text/typesetting v0.3.5
 	github.com/gogs/chardet v0.0.0-20211120154057-b7413eaefb8f
-	github.com/hirochachacha/go-smb2 v1.1.0
+	github.com/hirochachacha/go-smb2 v1.1.1-0.20260830080257-9183ba99b24b
 	github.com/jeandeaual/go-locale v0.0.0-20250612000132-0ef82f21eade
 	github.com/koron/gomigemo v1.0.3
-	github.com/mattn/go-runewidth v0.0.24
+	github.com/mattn/go-runewidth v0.0.32
 	github.com/mholt/archives v0.1.5
-	github.com/nwaples/rardecode/v2 v2.2.0
-	github.com/nziu/lnk v0.1.2
-	go.starlark.net v0.0.0-20260326113308-fadfc96def35
-	golang.org/x/sys v0.44.0
-	golang.org/x/text v0.37.0
-)
-
-require (
-	github.com/FyshOS/fancyfs v0.0.1 // indirect
-	github.com/anthonynsimon/bild v0.14.0 // indirect
-	github.com/clipperhouse/uax29/v2 v2.2.0 // indirect
-	github.com/ebitengine/purego v0.10.0 // indirect
+	github.com/nwaples/rardecode/v2 v2.4.6
+	github.com/nziu/lnk v0.1.5
+	github.com/yuin/goldmark v1.8.7
+	go.starlark.net v0.0.0-20261204002516-d911e04ae551
+	golang.org/x/image v0.48.0
+	golang.org/x/sys v0.50.0
+	golang.org/x/text v0.44.0
 )
 
 require (
 	fyne.io/systray v1.12.3-0.20260810170012-af4e8e793ec4 // indirect
 	github.com/99designs/go-keychain v0.0.0-20191008050251-8e49817e8af4 // indirect
 	github.com/BurntSushi/toml v1.6.0 // indirect
+	github.com/FyshOS/fancyfs v0.0.1 // indirect
 	github.com/STARRY-S/zip v0.2.3 // indirect
-	github.com/andybalholm/brotli v1.2.0 // indirect
+	github.com/andybalholm/brotli v1.3.0 // indirect
+	github.com/anthonynsimon/bild v0.14.0 // indirect
 	github.com/bodgit/plumbing v1.3.0 // indirect
 	github.com/bodgit/windows v1.0.1 // indirect
+	github.com/clipperhouse/uax29/v2 v2.2.0 // indirect
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/dsnet/compress v0.0.2-0.20230904184137-39efe44ab707 // indirect
-	github.com/dvsekhvalnov/jose2go v1.8.0 // indirect
-	github.com/fsnotify/fsnotify v1.9.0 // indirect
-	github.com/fyne-io/gl-js v0.2.1-0.20260315212741-029c47fd27e8 // indirect
+	github.com/dvsekhvalnov/jose2go v1.14.0 // indirect
+	github.com/ebitengine/purego v0.10.0 // indirect
+	github.com/fsnotify/fsnotify v1.10.1 // indirect
+	github.com/fyne-io/gl-js v0.2.1-0.20261121122654-840fe93a293a // indirect
 	github.com/fyne-io/glfw-js v0.4.0 // indirect
 	github.com/fyne-io/image v0.1.1 // indirect
 	github.com/fyne-io/oksvg v0.2.1-0.20260918172519-a9af55fa95d9 // indirect
@@ -59,8 +60,8 @@ require (
 	github.com/hack-pad/safejs v0.1.1 // indirect
 	github.com/hashicorp/golang-lru/v2 v2.0.7 // indirect
 	github.com/jsummers/gobmp v0.0.0-20230614200233-a9de23ed2e25 // indirect
-	github.com/klauspost/compress v1.18.0 // indirect
-	github.com/klauspost/pgzip v1.2.6 // indirect
+	github.com/klauspost/compress v1.20.5 // indirect
+	github.com/klauspost/pgzip v1.3.0 // indirect
 	github.com/koron-go/skkdict v1.0.1 // indirect
 	github.com/koron/gelatin v0.0.0-20160729020448-88d6a03ce765 // indirect
 	github.com/mikelolasagasti/xz v1.0.1 // indirect
@@ -68,20 +69,19 @@ require (
 	github.com/mtibben/percent v0.2.1 // indirect
 	github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646 // indirect
 	github.com/nicksnyder/go-i18n/v2 v2.6.1 // indirect
-	github.com/pierrec/lz4/v4 v4.1.22 // indirect
+	github.com/pierrec/lz4/v4 v4.1.35 // indirect
 	github.com/pmezard/go-difflib v1.0.0 // indirect
 	github.com/rymdport/portal v0.4.2 // indirect
 	github.com/sorairolake/lzip-go v0.3.8 // indirect
 	github.com/spf13/afero v1.15.0 // indirect
 	github.com/srwiley/oksvg v0.0.0-20221011165216-be6e8873101c // indirect
 	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef // indirect
+	github.com/stangelandcl/ppmd v0.1.1 // indirect
 	github.com/stretchr/testify v1.11.1 // indirect
-	github.com/ulikunitz/xz v0.5.15 // indirect
-	github.com/yuin/goldmark v1.8.2
-	go4.org v0.0.0-20230225012048-214862532bf5 // indirect
-	golang.org/x/crypto v0.50.0 // indirect
-	golang.org/x/image v0.39.0
-	golang.org/x/net v0.53.0 // indirect
-	golang.org/x/term v0.42.0 // indirect
+	github.com/ulikunitz/xz v0.5.18 // indirect
+	go4.org v0.0.0-20260112195520-a5071408f32f // indirect
+	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/term v0.48.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

@@ -16,12 +16,12 @@
           # nixpkgs omits Go's top-level license files from the installed GOROOT.
           NMF_GO_LICENSE_DIR = pkgs.runCommand "nmf-go-license-documents" { } ''
             mkdir -p "$out"
-            tar -xf ${pkgs.go_1_26.src} --strip-components=1 -C "$out" go/LICENSE go/PATENTS
+            tar -xf ${pkgs.go_1_27.src} --strip-components=1 -C "$out" go/LICENSE go/PATENTS
           '';
 
           packages = with pkgs; [
-            go_1_26
-            zig
+            go_1_27
+            zig_0_16
             fyne
             gnumake
             (lib.getBin util-linuxMinimal) # flock for the shared packaging files.

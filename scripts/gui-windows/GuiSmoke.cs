@@ -104,24 +104,26 @@ class GuiSmoke
         var timer = Stopwatch.StartNew();
         Dictionary<string, object> state;
         string basename;
-        bool matches;
+        string imageHash;
+        bool matches, changed;
         do {
             state = Capture(out basename);
             matches = Convert.ToInt32(state["cursor"]) == cursor && Convert.ToInt32(state["count"]) == count
                 && SamePath((string)state["path"], Path.Combine(fixture, relativePath))
                 && SamePath((string)state["cursorPath"], Path.Combine(fixture, relativePath, cursorName))
                 && (string)state["handler"] == handler;
-            if (matches) break;
+            // The handler can gain focus before its first frame is presented.
+            using (var hash = SHA256.Create())
+            using (var stream = File.OpenRead(Path.Combine(output, basename + ".png")))
+                imageHash = BitConverter.ToString(hash.ComputeHash(stream));
+            changed = imageHash != previousImageHash;
+            if (matches && changed) break;
             Thread.Sleep(150);
         } while (timer.ElapsedMilliseconds < 10000);
         // Preserve the last state/image under a stable name on failure as well.
         File.Copy(Path.Combine(output, basename + ".png"), Path.Combine(output, name + ".png"));
         File.Copy(Path.Combine(output, basename + ".json"), Path.Combine(output, name + ".json"));
         string imagePath = Path.Combine(output, name + ".png");
-        string imageHash;
-        using (var hash = SHA256.Create())
-        using (var stream = File.OpenRead(imagePath)) imageHash = BitConverter.ToString(hash.ComputeHash(stream));
-        bool changed = previousImageHash == null || imageHash != previousImageHash;
         Steps.Add(new { name = name, passed = matches && changed, state = state, imageSHA256 = imageHash }); Save();
         Require(matches, "Unexpected state at " + name + ": " + Json.Serialize(state));
         CheckImage(imagePath);

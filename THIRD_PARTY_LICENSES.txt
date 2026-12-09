@@ -5,7 +5,7 @@ nmf. The nmf license is provided separately in LICENSE.
 
 ==============================================================================
 github.com/gen2brain/jxl
-Version: v0.2.0
+Version: v0.2.2
 Source: https://github.com/gen2brain/jxl
 License: BSD-3-Clause
 ==============================================================================

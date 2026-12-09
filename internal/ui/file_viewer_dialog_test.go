@@ -1774,6 +1774,9 @@ func TestSyncAmbiguousWidthPolicyDrivesRuneWidth(t *testing.T) {
 		t.Fatalf("viewerTextGridRuneWidth('·') = %d, want narrow ambiguous rune", got)
 	}
 	runewidth.DefaultCondition.EastAsianWidth = true
+	if got := viewerTextGridLineWidth("日é·"); got != 5 {
+		t.Fatalf("viewerTextGridLineWidth(%q) = %d, want 5 cells", "日é·", got)
+	}
 	if got := viewerTextGridRuneWidth('·'); got != 2 {
 		t.Fatalf("viewerTextGridRuneWidth('·') = %d, want wide ambiguous rune", got)
 	}

@@ -115,8 +115,8 @@ func assertShortcutNavigationDir(t *testing.T, got, want string) {
 
 func makeTestShortcut(t *testing.T, path string, target string) {
 	t.Helper()
-	if err := lnk.Make(path, lnk.Shortcut{TargetPath: target}); err != nil {
-		if strings.Contains(err.Error(), "failed to initialize shell") || strings.Contains(err.Error(), "failed to create WScript.Shell") {
+	if err := lnk.Write(path, lnk.Shortcut{TargetPath: target}); err != nil {
+		if strings.Contains(err.Error(), "failed to create WScript.Shell") {
 			t.Skipf("Windows shortcut COM unavailable: %v", err)
 		}
 		t.Fatalf("failed to create shortcut: %v", err)

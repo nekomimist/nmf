@@ -2345,6 +2345,17 @@ nmf.theme(font_name = nmf.os(), font_path = nmf.hostname())
 	}
 }
 
+func TestLoadEnforcesStepLimit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	script := fmt.Sprintf("for i in range(%d):\n    pass\n", maxExecutionSteps+1)
+	if err := os.WriteFile(path, []byte(script), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path, testConfig(), Options{}); err == nil || !strings.Contains(err.Error(), "too many steps") {
+		t.Fatalf("Load() error = %v, want execution step limit", err)
+	}
+}
+
 func TestLoadRejectsModuleOutsideConfigDir(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, FileName)

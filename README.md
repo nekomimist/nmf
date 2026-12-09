@@ -114,7 +114,7 @@ there. Details and rationale live in
 
 ## Requirements
 
-- Go 1.26 or newer for native development.
+- Go 1.27 or newer for native development.
 - Fyne build requirements for the target platform.
 - Zig for native Windows development (CI uses 0.16.0).
 - Nix with Flakes enabled for reproducible Windows cross-builds.
