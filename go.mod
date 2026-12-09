@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	fyne.io/fyne/v2 v2.8.4
 	github.com/99designs/keyring v1.2.2
-	github.com/bmatcuk/doublestar/v4 v4.10.0
+	github.com/bmatcuk/doublestar/v4 v4.10.7
 	github.com/bodgit/sevenzip v1.6.5
 	github.com/fswatcher/fswatcher v0.1.0
 	github.com/gen2brain/jxl v0.2.2
@@ -18,8 +18,8 @@ require (
 	github.com/mattn/go-runewidth v0.0.32
 	github.com/mholt/archives v0.1.5
 	github.com/nwaples/rardecode/v2 v2.4.6
-	github.com/nziu/lnk v0.1.2
-	go.starlark.net v0.0.0-20260326113308-fadfc96def35
+	github.com/nziu/lnk v0.1.5
+	go.starlark.net v0.0.0-20261204002516-d911e04ae551
 	golang.org/x/sys v0.50.0
 	golang.org/x/text v0.44.0
 )
@@ -43,7 +43,7 @@ require (
 	github.com/danieljoos/wincred v1.2.3 // indirect
 	github.com/davecgh/go-spew v1.1.1 // indirect
 	github.com/dsnet/compress v0.0.2-0.20230904184137-39efe44ab707 // indirect
-	github.com/dvsekhvalnov/jose2go v1.8.0 // indirect
+	github.com/dvsekhvalnov/jose2go v1.14.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/fyne-io/gl-js v0.2.1-0.20261121122654-840fe93a293a // indirect
 	github.com/fyne-io/glfw-js v0.4.0 // indirect
@@ -80,9 +80,9 @@ require (
 	github.com/ulikunitz/xz v0.5.18 // indirect
 	github.com/yuin/goldmark v1.8.7
 	go4.org v0.0.0-20260112195520-a5071408f32f // indirect
-	golang.org/x/crypto v0.50.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
 	golang.org/x/image v0.48.0
-	golang.org/x/net v0.53.0 // indirect
-	golang.org/x/term v0.42.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/term v0.48.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

@@ -8,6 +8,9 @@
 - Keep accented Latin letters one cell wide in text and Markdown previews
   under East Asian locales. Release cached font faces when dialogs close.
 - Prevent a malformed directory listing from crashing the Linux SMB client.
+- Fix file filters that combine brace alternatives and character classes.
+- Starlark now counts execution steps at calls and loop back edges. Scripts
+  near the step limit may stop at a different point.
 
 ## 0.3.1 - 2026-12-06
 
