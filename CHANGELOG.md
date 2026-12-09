@@ -5,6 +5,8 @@
 - Improve handling of malformed BMP, TIFF, WebP, JPEG XL, RAR, and 7z files.
   Previewing an animated JPEG XL image now decodes only its first frame.
 - Fix Markdown previews that could crash on fenced code blocks with tabs.
+- Keep accented Latin letters one cell wide in text and Markdown previews
+  under East Asian locales. Release cached font faces when dialogs close.
 
 ## 0.3.1 - 2026-12-06
 
