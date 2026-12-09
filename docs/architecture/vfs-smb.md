@@ -221,6 +221,11 @@ Constraints:
   uses `MoveFileW` without replace, SMB rename sends `ReplaceIfExists=0`, text
   creation uses `O_EXCL`, and directory creation uses single-level `Mkdir`
   rather than `MkdirAll`.
+- The pinned `go-smb2` revision `9183ba99b24b` includes bounds checks for
+  directory listings and truncated packets. The next upstream merge changes
+  `Share.Rename` to replace existing files. Any upgrade past that merge must
+  preserve no-replace behavior for interactive renames and transfer jobs.
+  See [upstream PR #92](https://github.com/hirochachacha/go-smb2/pull/92).
 - Flagged rename is not implemented by every filesystem. 9p/drvfs (WSL's
   `/mnt/<drive>` and its UNC mounts), vfat, exfat and several network mounts
   answer `EINVAL`, old kernels answer `ENOSYS`, and macOS answers `ENOTSUP` off

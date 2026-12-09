@@ -7,6 +7,7 @@
 - Fix Markdown previews that could crash on fenced code blocks with tabs.
 - Keep accented Latin letters one cell wide in text and Markdown previews
   under East Asian locales. Release cached font faces when dialogs close.
+- Prevent a malformed directory listing from crashing the Linux SMB client.
 
 ## 0.3.1 - 2026-12-06
 

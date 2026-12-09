@@ -12,7 +12,7 @@ require (
 	github.com/go-gl/glfw/v3.4/glfw v0.1.0-pre.2
 	github.com/go-text/typesetting v0.3.5
 	github.com/gogs/chardet v0.0.0-20211120154057-b7413eaefb8f
-	github.com/hirochachacha/go-smb2 v1.1.0
+	github.com/hirochachacha/go-smb2 v1.1.1-0.20260830080257-9183ba99b24b
 	github.com/jeandeaual/go-locale v0.0.0-20250612000132-0ef82f21eade
 	github.com/koron/gomigemo v1.0.3
 	github.com/mattn/go-runewidth v0.0.32
