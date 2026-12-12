@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.3 - 2026-12-12
+
 - Revert Fyne from v2.8.4 to v2.8.3 because repeatedly opening the viewer
   and other dialogs could keep multiple copies of the same font in memory.
   This was especially noticeable with large custom fonts.
