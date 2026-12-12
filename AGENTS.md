@@ -46,6 +46,25 @@ Go and module versions are declared in `go.mod`.
   `*_windows.go`, and `*_unix.go`.
 - Aim for meaningful coverage of config merge, path handling, and file status rendering.
 
+### Fyne upgrades
+
+Before accepting a Fyne upgrade, compare memory use on the pinned and
+candidate versions. Fyne v2.8.4 retained repeated parses of the same fonts
+when dialogs used scoped themes, even when the regular tests passed.
+
+1. Run each version in a fresh process with the same nmf code, files, and
+   large custom CJK fonts for both UI and monospace text. Enable `-d` and
+   follow the [heap profiling instructions](docs/configuration.md#debug-logging).
+2. In each process, run three rounds. Open the viewer, switch through
+   at least ten images with `Shift+Down`, then move to a text file and
+   visit the Text, Markdown, and Hex tabs. Close the viewer and click
+   the toolbar gear after each round to capture the heap after GC.
+3. Compare the increase in post-GC heap from the first to the third round
+   across versions. For each run, inspect the two manual profiles with
+   `go tool pprof -top -cum -inuse_space -base first.pprof third.pprof`.
+   Check for retained allocations under `font.ParseTTF`. Record the results
+   and defer the upgrade if it causes abnormal growth.
+
 ## Commit & Pull Request Guidelines
 - Commits: concise imperative subject (≤72 chars). Conventional Commits type prefixes such as `fix:` and `refactor:` are accepted.
 - PRs: include summary, rationale, before/after notes for UI, and reproduction/test steps. Link issues when available; add screenshots/GIFs for visual changes.

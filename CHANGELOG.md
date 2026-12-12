@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Revert Fyne from v2.8.4 to v2.8.3 because repeatedly opening the viewer
+  and other dialogs could keep multiple copies of the same font in memory.
+  This was especially noticeable with large custom fonts.
 - Reduce memory growth when switching files in the viewer, changing window
   focus, opening command menus, and updating status messages.
 
