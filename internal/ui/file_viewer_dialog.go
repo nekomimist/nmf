@@ -46,38 +46,22 @@ type FileViewerDialog struct {
 	parent  fyne.Window
 	dialog  dialog.Dialog
 
-	inputSink    *KeySink
-	contentHost  *fyne.Container
-	contentTheme *container.ThemeOverride
-	headerRow    *fyne.Container
-	nameLabel    *widget.Label
+	inputSink   *KeySink
+	headerRow   *fyne.Container
+	nameLabel   *widget.Label
+	closeButton *widget.Button
+	status      *widget.Label
+	message     *widget.Label
+	messageBox  *fyne.Container
+	contentHost *fyne.Container
+	layouts     map[string]viewerControls
+	viewerControls
 
-	textGrid      *fileViewerTextGrid
-	hexGrid       *fileViewerTextGrid
-	mdGrid        *fileViewerTextGrid
-	imageView     *fileViewerImageView
-	search        *IMEEntry
-	searchCase    *widget.Check
-	jump          *IMEEntry
-	status        *widget.Label
-	lineLabel     *widget.Label
-	wrapButton    *widget.Button
-	prevButton    *widget.Button
-	nextButton    *widget.Button
-	closeButton   *widget.Button
-	zoomFitButton *widget.Button
-	zoomInButton  *widget.Button
-	zoomOutButton *widget.Button
-	imageToolbar  fyne.CanvasObject
-	hexToolbar    fyne.CanvasObject
-	toolbarStack  *fyne.Container
-
-	tabBar      *fileViewerTabBar
-	paneStack   *fyne.Container
-	paneObjects map[string]fyne.CanvasObject
-	paneOrder   []string
-	mdView      fyne.CanvasObject
-
+	// Only populated panes of the current file are active.
+	textGrid        *fileViewerTextGrid
+	hexGrid         *fileViewerTextGrid
+	mdGrid          *fileViewerTextGrid
+	imageView       *fileViewerImageView
 	activeName      string
 	closed          bool
 	handlerSet      bool
@@ -97,6 +81,31 @@ type FileViewerDialog struct {
 	onClosed        func()
 	afterClosed     func()
 	keyHandler      *keymanager.FileViewerKeyHandler
+}
+
+// viewerControls is a set of widget references for one layout (text, image,
+// or hex only). Each layout joins the dialog's theme scope only once.
+type viewerControls struct {
+	body          *fyne.Container
+	toolbarRow    *fyne.Container
+	search        *IMEEntry
+	searchCase    *widget.Check
+	jump          *IMEEntry
+	lineLabel     *widget.Label
+	wrapButton    *widget.Button
+	prevButton    *widget.Button
+	nextButton    *widget.Button
+	zoomFitButton *widget.Button
+	zoomInButton  *widget.Button
+	zoomOutButton *widget.Button
+	imageToolbar  fyne.CanvasObject
+	hexToolbar    fyne.CanvasObject
+	toolbarStack  *fyne.Container
+
+	tabBar      *fileViewerTabBar
+	paneStack   *fyne.Container
+	paneObjects map[string]fyne.CanvasObject
+	paneOrder   []string
 }
 
 func NewFileViewerDialog(preview *fileinfo.PreviewFile, km ...*keymanager.KeyManager) *FileViewerDialog {
@@ -175,13 +184,6 @@ func (d *FileViewerDialog) SetAfterClosed(callback func()) {
 	d.afterClosed = callback
 }
 
-func (d *FileViewerDialog) newViewerTextGrid(text string) *fileViewerTextGrid {
-	grid := newFileViewerTextGrid(text, d.km, d.updateLineDisplay, d.debugPrint)
-	grid.SetWrap(d.defaultWrap)
-	grid.SetCopyHandler(d.copySelection)
-	return grid
-}
-
 func (d *FileViewerDialog) ShowDialog(parent fyne.Window) {
 	totalStart := time.Now()
 	stepStart := totalStart
@@ -196,8 +198,17 @@ func (d *FileViewerDialog) ShowDialog(parent fyne.Window) {
 	d.nameLabel = widget.NewLabel("")
 	d.nameLabel.TextStyle.Bold = true
 	d.nameLabel.Truncation = fyne.TextTruncateEllipsis
-	d.contentHost = container.NewStack()
-	d.inputSink = NewKeySink(d.contentHost, d.km)
+	d.status = newDialogHintLabel("")
+	d.status.Alignment = fyne.TextAlignTrailing
+	d.status.Truncation = fyne.TextTruncateEllipsis
+	d.headerRow = container.New(&viewerHeaderLayout{
+		name: d.nameLabel, meta: d.status, close: d.closeButton,
+	}, d.nameLabel, d.status, d.closeButton)
+	d.message = widget.NewLabel("")
+	d.messageBox = container.NewCenter(d.message)
+	d.contentHost = container.NewStack(d.messageBox)
+	d.layouts = make(map[string]viewerControls)
+	d.inputSink = NewKeySink(container.NewBorder(d.headerRow, nil, nil, nil, d.contentHost), d.km)
 	d.setPreview(d.preview, false)
 	d.debug("FileViewer: layout elapsed=%s", time.Since(stepStart))
 	stepStart = time.Now()
@@ -262,14 +273,14 @@ func (d *FileViewerDialog) setPreview(preview *fileinfo.PreviewFile, preserveSta
 		return
 	}
 
-	d.status = newDialogHintLabel(d.statusText())
-	d.status.Alignment = fyne.TextAlignTrailing
-	d.status.Truncation = fyne.TextTruncateEllipsis
-	d.lineLabel = newDialogHintLabel("")
-	d.lineLabel.TextStyle = fyne.TextStyle{Monospace: true}
+	d.messageBox.Hide()
+	d.nameLabel.SetText(filepath.Base(preview.Path))
+	d.status.SetText(d.statusText())
+	d.status.Show()
+	d.headerRow.Refresh()
 
 	stepStart := time.Now()
-	d.buildViewerPanes()
+	d.showViewerLayout()
 	d.debug("FileViewer: panes elapsed=%s", time.Since(stepStart))
 	stepStart = time.Now()
 
@@ -278,21 +289,6 @@ func (d *FileViewerDialog) setPreview(preview *fileinfo.PreviewFile, preserveSta
 	}
 	d.debug("FileViewer: tabs elapsed=%s active=%s", time.Since(stepStart), d.activeName)
 
-	toolbar := d.buildViewerToolbar(d.parent)
-	headerRow := d.viewerHeaderRow(preview.Path, d.status)
-	paneFrame := newInsetSurfaceWithPadding(d.paneStack, 4, 4, 6, 6)
-	content := container.NewBorder(
-		container.NewVBox(
-			headerRow,
-			widget.NewSeparator(),
-			container.NewBorder(nil, nil, nil, container.NewCenter(d.lineLabel), toolbar),
-		),
-		nil,
-		nil,
-		nil,
-		container.NewBorder(d.tabBar.Container(), nil, nil, nil, paneFrame),
-	)
-	d.replaceViewerContent(content)
 	d.updateLineDisplay()
 	d.focusActiveViewer()
 }
@@ -314,71 +310,31 @@ func (d *FileViewerDialog) captureViewerState() {
 
 func (d *FileViewerDialog) resetViewerContent() {
 	d.preview = nil
+	if d.body != nil {
+		d.body.Hide()
+	}
 	if d.imageView != nil {
-		d.imageView.releaseSource()
+		d.imageView.setSource(nil)
 		d.imageView = nil
 	}
-	d.textGrid = nil
-	d.hexGrid = nil
-	d.mdGrid = nil
-	d.search = nil
-	d.searchCase = nil
-	d.jump = nil
-	d.status = nil
-	d.lineLabel = nil
-	d.wrapButton = nil
-	d.prevButton = nil
-	d.nextButton = nil
-	d.zoomFitButton = nil
-	d.zoomInButton = nil
-	d.zoomOutButton = nil
-	d.imageToolbar = nil
-	d.hexToolbar = nil
-	d.toolbarStack = nil
-	d.contentTheme = nil
-	d.headerRow = nil
-	d.tabBar = nil
-	d.paneStack = nil
-	d.paneObjects = nil
-	d.paneOrder = nil
-	d.mdView = nil
+	for _, grid := range []*fileViewerTextGrid{d.textGrid, d.hexGrid, d.mdGrid} {
+		if grid != nil {
+			grid.setContent(viewerLines{}, false)
+		}
+	}
+	d.textGrid, d.hexGrid, d.mdGrid = nil, nil, nil
+	d.viewerControls = viewerControls{}
 	d.activeName = ""
 }
 
 func (d *FileViewerDialog) setViewerMessage(path, message string) {
-	content := container.NewBorder(
-		d.viewerNameRow(path),
-		nil,
-		nil,
-		nil,
-		container.NewCenter(widget.NewLabel(message)),
-	)
-	d.replaceViewerContent(content)
-	d.focusActiveViewer()
-}
-
-func (d *FileViewerDialog) viewerNameRow(path string) fyne.CanvasObject {
-	return d.viewerHeaderRow(path, nil)
-}
-
-func (d *FileViewerDialog) viewerHeaderRow(path string, meta *widget.Label) fyne.CanvasObject {
-	if d.nameLabel == nil {
-		d.nameLabel = widget.NewLabel("")
-		d.nameLabel.TextStyle.Bold = true
-		d.nameLabel.Truncation = fyne.TextTruncateEllipsis
-	}
 	d.nameLabel.SetText(filepath.Base(path))
-	objs := []fyne.CanvasObject{d.nameLabel}
-	if meta != nil {
-		objs = append(objs, meta)
-	}
-	objs = append(objs, d.closeButton)
-	d.headerRow = container.New(&viewerHeaderLayout{
-		name:  d.nameLabel,
-		meta:  meta,
-		close: d.closeButton,
-	}, objs...)
-	return d.headerRow
+	d.status.Hide()
+	d.headerRow.Refresh()
+	d.message.SetText(message)
+	d.messageBox.Show()
+	d.messageBox.Refresh()
+	d.focusActiveViewer()
 }
 
 type viewerHeaderLayout struct {
@@ -402,7 +358,7 @@ func (l *viewerHeaderLayout) MinSize(_ []fyne.CanvasObject) fyne.Size {
 	closeMin := l.close.MinSize()
 	width := nameMin.Width + gap + closeMin.Width
 	height := max(nameMin.Height, closeMin.Height)
-	if l.meta != nil {
+	if l.meta != nil && l.meta.Visible() {
 		metaMin := l.meta.MinSize()
 		width += metaMin.Width + gap
 		height = max(height, metaMin.Height)
@@ -421,7 +377,7 @@ func (l *viewerHeaderLayout) Layout(_ []fyne.CanvasObject, size fyne.Size) {
 	nameH := l.name.MinSize().Height
 	nameY := (size.Height - nameH) / 2
 
-	if l.meta == nil {
+	if l.meta == nil || !l.meta.Visible() {
 		l.name.Move(fyne.NewPos(0, nameY))
 		l.name.Resize(fyne.NewSize(avail, nameH))
 		return
@@ -474,60 +430,103 @@ func viewerLabelNaturalWidth(label *widget.Label) float32 {
 	return fyne.MeasureText(label.Text, textSize, label.TextStyle).Width + innerPad*2 + 4
 }
 
-func (d *FileViewerDialog) replaceViewerContent(content fyne.CanvasObject) {
-	if d.contentHost == nil {
-		return
-	}
-	themed := dialogThemeOverride(content)
-	d.contentTheme, _ = themed.(*container.ThemeOverride)
-	d.contentHost.Objects = []fyne.CanvasObject{themed}
-	d.contentHost.Refresh()
-}
-
-func (d *FileViewerDialog) buildViewerPanes() {
-	hexPlaceholder := fyne.CanvasObject(widget.NewLabel("Hex preview will load when selected."))
+func (d *FileViewerDialog) showViewerLayout() {
+	kind := viewerPaneText
 	switch {
 	case d.preview.Image != nil:
-		d.imageView = newFileViewerImageView(d.preview.Image, d.km, d.updateLineDisplay, d.debugPrint)
-		d.paneOrder = append([]string(nil), fileViewerImageTabBarOrder...)
-		d.paneObjects = map[string]fyne.CanvasObject{
-			viewerPaneImage: d.imageView,
-			viewerPaneHex:   hexPlaceholder,
-		}
+		kind = viewerPaneImage
 	case d.preview.ImageFormat != "":
-		d.paneOrder = []string{viewerPaneHex}
-		d.paneObjects = map[string]fyne.CanvasObject{viewerPaneHex: d.createHexGrid()}
+		kind = viewerPaneHex
+	}
+
+	controls, ok := d.layouts[kind]
+	if ok {
+		d.viewerControls = controls
+		d.body.Show()
+		if d.search != nil {
+			d.search.SetText(d.searchText)
+			d.searchCase.SetChecked(d.searchMatchCase)
+			d.jump.SetText("")
+		}
+	} else {
+		d.buildViewerControls(kind)
+		d.layouts[kind] = d.viewerControls
+		d.contentHost.Add(d.body)
+		// The initial layout is scoped by the modal on creation. Only new
+		// controls need a fresh scope. Refreshing it per file reparses fonts.
+		if d.dialog != nil {
+			d.dialog.Refresh()
+		}
+	}
+
+	switch kind {
+	case viewerPaneImage:
+		d.imageView = d.paneObjects[viewerPaneImage].(*fileViewerImageView)
+		d.imageView.setSource(d.preview.Image)
+	case viewerPaneHex:
+		d.createHexGrid()
 	default:
 		text := viewerText(d.preview)
 		d.debug("FileViewer: text-view bytes=%d", len(text))
-		d.textGrid = d.newViewerTextGrid(text)
-		hexContent := hexPlaceholder
+		d.textGrid = d.gridForPane(viewerPaneText)
+		d.textGrid.setContent(viewerLines{lines: strings.Split(text, "\n")}, d.defaultWrap)
 		if d.preview.Binary {
-			hexContent = d.createHexGrid()
-		}
-		mdPlaceholder := widget.NewLabel("Markdown preview will load when selected.")
-		d.paneOrder = append([]string(nil), fileViewerTabBarOrder...)
-		d.paneObjects = map[string]fyne.CanvasObject{
-			viewerPaneText:     d.textGrid,
-			viewerPaneMarkdown: mdPlaceholder,
-			viewerPaneHex:      hexContent,
+			d.createHexGrid()
 		}
 	}
-	objects := make([]fyne.CanvasObject, 0, len(d.paneOrder))
-	for _, pane := range d.paneOrder {
-		objects = append(objects, d.paneObjects[pane])
-	}
-	d.paneStack = container.NewStack(objects...)
-	d.tabBar = newFileViewerTabBar(d.paneOrder, d.showViewerPane)
 }
 
-func (d *FileViewerDialog) buildViewerToolbar(parent fyne.Window) fyne.CanvasObject {
+func (d *FileViewerDialog) buildViewerControls(kind string) {
+	switch kind {
+	case viewerPaneImage:
+		d.paneOrder = fileViewerImageTabBarOrder
+	case viewerPaneHex:
+		d.paneOrder = []string{viewerPaneHex}
+	default:
+		d.paneOrder = fileViewerTabBarOrder
+	}
+	// Scope empty panes up front. Hex and Markdown data stay lazy.
+	d.paneObjects = make(map[string]fyne.CanvasObject, len(d.paneOrder))
+	d.paneStack = container.NewStack()
+	for _, pane := range d.paneOrder {
+		var obj fyne.CanvasObject
+		if pane == viewerPaneImage {
+			obj = newFileViewerImageView(nil, d.km, d.updateLineDisplay, d.debugPrint)
+		} else {
+			obj = d.gridForPane(pane)
+		}
+		obj.Hide()
+		d.paneObjects[pane] = obj
+		d.paneStack.Add(obj)
+	}
+	d.tabBar = newFileViewerTabBar(d.paneOrder, d.showViewerPane)
+	d.lineLabel = newDialogHintLabel("")
+	d.lineLabel.TextStyle = fyne.TextStyle{Monospace: true}
+	toolbar := d.buildViewerToolbar(d.parent, kind)
+	d.toolbarRow = container.NewBorder(nil, nil, nil, container.NewCenter(d.lineLabel), toolbar)
+	paneFrame := newInsetSurfaceWithPadding(d.paneStack, 4, 4, 6, 6)
+	d.body = container.NewBorder(
+		container.NewVBox(widget.NewSeparator(), d.toolbarRow), nil, nil, nil,
+		container.NewBorder(d.tabBar.Container(), nil, nil, nil, paneFrame),
+	)
+}
+
+func (d *FileViewerDialog) gridForPane(pane string) *fileViewerTextGrid {
+	if grid, ok := d.paneObjects[pane].(*fileViewerTextGrid); ok {
+		return grid
+	}
+	grid := newViewerGrid(viewerLines{}, d.km, d.updateLineDisplay, d.debugPrint)
+	grid.SetCopyHandler(d.copySelection)
+	return grid
+}
+
+func (d *FileViewerDialog) buildViewerToolbar(parent fyne.Window, kind string) fyne.CanvasObject {
 	d.wrapButton = widget.NewButton("Wrap", d.ViewerToggleWrap)
 	copyBtn := widget.NewButtonWithIcon("", theme.ContentCopyIcon(), d.copySelection)
 	copyBtn.Importance = widget.LowImportance
-	if d.preview.ImageFormat != "" {
+	if kind != viewerPaneText {
 		d.hexToolbar = container.NewHBox(d.wrapButton, copyBtn)
-		if d.imageView != nil {
+		if kind == viewerPaneImage {
 			d.zoomFitButton = widget.NewButtonWithIcon("100% (=)", theme.ZoomFitIcon(), d.ViewerImageToggleFit)
 			d.zoomOutButton = widget.NewButtonWithIcon("", theme.ZoomOutIcon(), d.ViewerImageZoomOut)
 			d.zoomOutButton.Importance = widget.LowImportance
@@ -538,7 +537,6 @@ func (d *FileViewerDialog) buildViewerToolbar(parent fyne.Window) fyne.CanvasObj
 			d.imageToolbar = container.NewHBox()
 		}
 		d.toolbarStack = container.NewStack(d.imageToolbar, d.hexToolbar)
-		d.updateToolbarVisibility()
 		return d.toolbarStack
 	}
 
@@ -610,68 +608,22 @@ func cappedFileViewerSize(width, height float32, maxWidth, maxHeight int) fyne.S
 }
 
 func (d *FileViewerDialog) markdownView() fyne.CanvasObject {
-	return d.createMarkdownGrid()
-}
-
-func (d *FileViewerDialog) createMarkdownGrid() *fileViewerTextGrid {
 	start := time.Now()
-	if d.preview.Binary {
-		d.debug("FileViewer: markdown-view elapsed=%s mode=binary-placeholder", time.Since(start))
-		d.mdGrid = d.newViewerTextGrid("Binary file: markdown preview disabled. Use the Hex tab.")
-		return d.mdGrid
+	text := "Binary file: markdown preview disabled. Use the Hex tab."
+	if !d.preview.Binary {
+		text = markdownViewerText(d.preview)
 	}
-	mdText := markdownViewerText(d.preview)
-	d.mdGrid = d.newViewerTextGrid(mdText)
-	d.debug("FileViewer: markdown-view elapsed=%s mode=text-grid bytes=%d lines=%d", time.Since(start), len(mdText), d.mdGrid.TotalLines())
+	d.mdGrid = d.gridForPane(viewerPaneMarkdown)
+	d.mdGrid.setContent(viewerLines{lines: strings.Split(text, "\n")}, d.defaultWrap)
+	d.debug("FileViewer: markdown-view elapsed=%s bytes=%d", time.Since(start), len(text))
 	return d.mdGrid
 }
 
-func (d *FileViewerDialog) ensureMarkdownView() {
-	if d.mdView != nil {
-		return
-	}
+func (d *FileViewerDialog) createHexGrid() {
 	stepStart := time.Now()
-	if d.mdGrid != nil {
-		d.mdView = d.mdGrid
-	} else {
-		d.mdView = d.markdownView()
-	}
-	d.replacePaneObject(viewerPaneMarkdown, d.mdView)
-	d.debug("FileViewer: markdown-lazy-load elapsed=%s", time.Since(stepStart))
-}
-
-// replacePaneObject swaps a lazy placeholder and rebuilds paneStack in the
-// mode-specific pane order.
-func (d *FileViewerDialog) replacePaneObject(pane string, obj fyne.CanvasObject) {
-	d.paneObjects[pane] = obj
-	objects := make([]fyne.CanvasObject, 0, len(d.paneOrder))
-	for _, name := range d.paneOrder {
-		objects = append(objects, d.paneObjects[name])
-	}
-	d.paneStack.Objects = objects
-	d.paneStack.Refresh()
-	if d.contentTheme != nil {
-		d.contentTheme.Refresh()
-	}
-}
-
-func (d *FileViewerDialog) createHexGrid() *fileViewerTextGrid {
-	stepStart := time.Now()
-	grid := newViewerGrid(viewerLines{hexData: d.preview.Data}, d.km, d.updateLineDisplay, d.debugPrint)
-	grid.SetWrap(d.defaultWrap)
-	grid.SetCopyHandler(d.copySelection)
-	d.hexGrid = grid
+	d.hexGrid = d.gridForPane(viewerPaneHex)
+	d.hexGrid.setContent(viewerLines{hexData: d.preview.Data}, d.defaultWrap)
 	d.debug("FileViewer: hex-grid elapsed=%s input_bytes=%d", time.Since(stepStart), len(d.preview.Data))
-	return grid
-}
-
-func (d *FileViewerDialog) ensureHexGrid() {
-	if d.hexGrid != nil {
-		return
-	}
-	stepStart := time.Now()
-	d.replacePaneObject(viewerPaneHex, d.createHexGrid())
-	d.debug("FileViewer: hex-lazy-load elapsed=%s", time.Since(stepStart))
 }
 
 func (d *FileViewerDialog) selectInitialTab() {
@@ -742,13 +694,11 @@ func (d *FileViewerDialog) selectViewerTab(pane string) bool {
 	if _, ok := d.paneObjects[normalized]; !ok {
 		return false
 	}
-	// ensure* may replace a pane's placeholder object, so it must run before
-	// the show/hide loop below walks paneObjects for the final objects.
-	switch normalized {
-	case viewerPaneMarkdown:
-		d.ensureMarkdownView()
-	case viewerPaneHex:
-		d.ensureHexGrid()
+	if normalized == viewerPaneMarkdown && d.mdGrid == nil {
+		d.markdownView()
+	}
+	if normalized == viewerPaneHex && d.hexGrid == nil {
+		d.createHexGrid()
 	}
 	for key, obj := range d.paneObjects {
 		if key == normalized {
@@ -1729,7 +1679,11 @@ func (d *FileViewerDialog) updateLineDisplay() {
 	if d.lineLabel == nil {
 		return
 	}
-	d.updateToolbarVisibility()
+	// The right-aligned label can change width without resizing the viewer.
+	// Relayout without refreshing the nested line-edit theme overrides.
+	if row := d.toolbarRow; row != nil {
+		defer row.Layout.Layout(row.Objects, row.Size())
+	}
 	if d.activeName == "Image" && d.imageView != nil {
 		d.lineLabel.SetText(d.imageView.ModeText())
 		d.setWrapButtonWrapped(false)
@@ -1809,7 +1763,7 @@ func (d *FileViewerDialog) setWrapButtonWrapped(wrapped bool) {
 }
 
 func (d *FileViewerDialog) setStatusSuffix(suffix string) {
-	if d.status == nil {
+	if d.preview == nil || d.status == nil {
 		return
 	}
 	d.status.SetText(d.statusText() + "  " + suffix)

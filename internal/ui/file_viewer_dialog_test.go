@@ -493,16 +493,22 @@ func TestFileViewerDialogReleasesReplacedAndClosedImages(t *testing.T) {
 	d := NewFileViewerDialog(first)
 	d.ShowDialog(w)
 	defer d.CloseViewer()
-	oldView := d.imageView // Fyne can retain this widget after replacement.
+	oldView := d.imageView
 	d.ViewerShowHex()
 	d.ViewerShowImage()
 	if oldView.source != first.Image || first.Image == nil {
 		t.Fatal("switching panes lost the current image")
 	}
 
+	d.ViewerImageToggleFit()
+	d.ViewerImageZoomIn()
+	d.ShowLoading(second.Path)
+	if oldView.source != nil {
+		t.Fatal("loading another file retained the previous image")
+	}
 	d.UpdatePreview(second)
-	if oldView.source != nil || d.imageView.source != second.Image {
-		t.Fatal("replacing the file should retain only the new image")
+	if d.imageView != oldView || oldView.source != second.Image || !oldView.Fit() || oldView.Zoom() != 1 {
+		t.Fatal("expected a reused image view fitted to the new source")
 	}
 	lastView := d.imageView
 	d.CloseViewer()
@@ -603,18 +609,13 @@ func TestFileViewerDialogLazyLoadsMarkdownView(t *testing.T) {
 	d.ShowDialog(w)
 	defer d.CancelDialog()
 
-	if d.mdView != nil {
-		t.Fatal("markdown view loaded before Markdown tab selection")
-	}
-	if _, ok := d.paneObjects[viewerPaneMarkdown].(*widget.Label); !ok {
-		t.Fatalf("markdown pane content = %T, want placeholder *widget.Label", d.paneObjects[viewerPaneMarkdown])
+	grid := d.paneObjects[viewerPaneMarkdown].(*fileViewerTextGrid)
+	if d.mdGrid != nil || len(grid.lines) != 0 {
+		t.Fatal("markdown data loaded before Markdown tab selection")
 	}
 	d.ViewerShowMarkdown()
-	if d.mdView == nil {
-		t.Fatal("markdown view is nil after Markdown tab selection")
-	}
-	if d.paneObjects[viewerPaneMarkdown] != d.mdView {
-		t.Fatal("markdown pane content not replaced by lazy-loaded markdown view")
+	if d.mdGrid != grid || len(grid.lines) == 0 {
+		t.Fatal("expected the themed Markdown grid to be populated on selection")
 	}
 }
 
@@ -863,6 +864,7 @@ func TestFileViewerDialogUpdatePreservesCompatiblePaneAndWrap(t *testing.T) {
 	d.search.SetText("needle")
 	d.searchCase.SetChecked(true)
 	oldSearch := d.search
+	d.jump.SetText("15")
 	sink := d.inputSink
 	d.ShowLoading("second.txt")
 	d.UpdatePreview(&fileinfo.PreviewFile{
@@ -878,8 +880,8 @@ func TestFileViewerDialogUpdatePreservesCompatiblePaneAndWrap(t *testing.T) {
 	if d.activeName != "Hex" {
 		t.Fatalf("activeName = %q, want Hex", d.activeName)
 	}
-	if d.hexGrid == nil || d.hexGrid == oldHex {
-		t.Fatal("hex grid was not recreated for the new file")
+	if d.hexGrid != oldHex || string(d.hexGrid.hexData) != "second" {
+		t.Fatal("hex grid was not reused with the new file's data")
 	}
 	if !d.hexGrid.Wrap() {
 		t.Fatal("wrap state was not preserved for the replacement preview")
@@ -887,8 +889,8 @@ func TestFileViewerDialogUpdatePreservesCompatiblePaneAndWrap(t *testing.T) {
 	if d.hexGrid.CurrentLine() != 1 || d.hexGrid.SelectedText() != "" {
 		t.Fatal("replacement preview retained per-file position or selection state")
 	}
-	if d.search == nil || d.search == oldSearch || d.search.Text != "needle" {
-		t.Fatal("replacement preview did not retain the search text")
+	if d.search != oldSearch || d.search.Text != "needle" || d.jump.Text != "" {
+		t.Fatal("expected the same search entry and a cleared line number")
 	}
 	if d.searchCase == nil || !d.searchCase.Checked {
 		t.Fatal("replacement preview did not retain the match-case state")
@@ -925,6 +927,71 @@ func TestFileViewerDialogUpdateFallsBackWhenPaneIsIncompatible(t *testing.T) {
 	}
 	if d.imageView == nil || d.imageView.Zoom() != 1 || !d.imageView.Fit() {
 		t.Fatal("replacement image did not start with fresh zoom state")
+	}
+}
+
+func TestFileViewerReusesLayoutsWithoutRetainingPreviewData(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	app.Settings().SetTheme(customtheme.NewCustomTheme(config.Default(), nil))
+	w := test.NewWindow(widget.NewLabel("parent"))
+	defer w.Close()
+	w.Resize(fyne.NewSize(1000, 700))
+
+	text := &fileinfo.PreviewFile{Path: "note.md", Text: "# title", Markdown: true, Data: []byte("# title")}
+	picture := &fileinfo.PreviewFile{Path: "a.png", ImageFormat: "PNG", Image: image.NewRGBA(image.Rect(0, 0, 4, 4))}
+	rejected := &fileinfo.PreviewFile{Path: "b.png", ImageFormat: "PNG", ImageError: "invalid", Data: []byte("bad")}
+	d := NewFileViewerDialog(text)
+	d.ShowDialog(w)
+	defer d.CloseViewer()
+	d.search.SetText("title")
+	d.searchCase.SetChecked(true)
+	d.jump.SetText("42")
+	d.ViewerShowHex()
+	body, search, plain, md, hex := d.body, d.search, d.textGrid, d.mdGrid, d.hexGrid
+	d.ShowUnavailable("dir", "Directory")
+	if body.Visible() || !d.messageBox.Visible() || d.status.Visible() || d.message.Text != "Directory" {
+		t.Fatal("unavailable entry did not replace the viewer controls")
+	}
+	if plain.lines != nil || md.lines != nil || hex.hexData != nil {
+		t.Fatal("inactive text layout retained the previous preview")
+	}
+
+	d.UpdatePreview(picture)
+	d.ViewerShowImage()
+	view := d.imageView
+	d.UpdatePreview(rejected)
+	rejectedHex := d.hexGrid
+	if view.source != nil || rejectedHex == nil || d.activeName != "Hex" {
+		t.Fatal("invalid image did not replace the image view with hex")
+	}
+	d.UpdatePreview(text)
+	if d.body != body || !body.Visible() || d.messageBox.Visible() || !d.status.Visible() || rejectedHex.hexData != nil {
+		t.Fatal("switching back to text failed to restore the layout or release the rejected image")
+	}
+	if d.search != search || search.Text != "title" || !d.searchCase.Checked || d.jump.Text != "" {
+		t.Fatal("search or line entry state was not restored correctly")
+	}
+	headerTheme, searchTheme := d.nameLabel.Theme(), d.search.Theme()
+	d.UpdatePreview(rejected)
+	d.UpdatePreview(picture)
+	if d.imageView != view || view.source != picture.Image {
+		t.Fatal("switching back to an image did not reuse the image view")
+	}
+	d.ViewerShowImage()
+	d.UpdatePreview(text)
+	if d.mdGrid != md || d.textGrid != plain || d.hexGrid != nil || d.activeName != "Markdown" {
+		t.Fatal("expected reused text and Markdown grids and lazy hex data")
+	}
+	if d.nameLabel.Theme() != headerTheme || d.search.Theme() != searchTheme {
+		t.Fatal("switching between existing layouts reapplied the theme")
+	}
+	if w.Canvas().Focused() != d.inputSink {
+		t.Fatal("switching layouts lost viewer focus")
+	}
+	d.CloseViewer()
+	if md.lines != nil || plain.lines != nil {
+		t.Fatal("closed viewer retained text or Markdown data")
 	}
 }
 
@@ -1949,6 +2016,8 @@ func TestFileViewerRetainsDialogAndLineEditThemesAfterUpdatePreview(t *testing.T
 		t.Fatalf("initial wrapButton inner padding = %v, want %v", got, wantInnerPad)
 	}
 
+	buttonTheme, searchTheme, jumpTheme := d.wrapButton.Theme(), d.search.Theme(), d.jump.Theme()
+	d.ShowLoading("/tmp/second.txt")
 	d.UpdatePreview(&fileinfo.PreviewFile{
 		Path: "/tmp/second.txt",
 		Size: 6,
@@ -1958,6 +2027,9 @@ func TestFileViewerRetainsDialogAndLineEditThemesAfterUpdatePreview(t *testing.T
 
 	if got := d.wrapButton.Theme().Size(fynetheme.SizeNameInnerPadding); got != wantInnerPad {
 		t.Fatalf("post-UpdatePreview wrapButton inner padding = %v, want %v", got, wantInnerPad)
+	}
+	if d.wrapButton.Theme() != buttonTheme || d.search.Theme() != searchTheme || d.jump.Theme() != jumpTheme {
+		t.Fatal("replacing text with text reapplied dialog or line edit themes")
 	}
 
 	variant := app.Settings().ThemeVariant()

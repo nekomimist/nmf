@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"nmf/internal/keymanager"
+	customtheme "nmf/internal/theme"
 )
 
 var _ fyne.Focusable = (*CommandMenu)(nil)
@@ -160,15 +161,14 @@ func (m *CommandMenu) resetInputState(label string) {
 // PopUpMenu avoids that problem by routing its OverlayContainer dismissal
 // through Dismiss. That type lives in an internal package we cannot import, so
 // this replicates the same small amount of logic: a Tappable/SecondaryTappable
-// root sized to the canvas, hosting the menu box (background rectangle +
-// menuThemeOverride content) at a clamped position, that calls
+// root sized to the canvas, hosting the menu and its background at a
+// clamped position, that calls
 // CommandMenu.Dismiss() whenever the tap lands outside the box.
 type commandMenuOverlay struct {
 	widget.BaseWidget
 
 	menu       *CommandMenu
 	canvas     fyne.Canvas
-	content    fyne.CanvasObject
 	background *canvas.Rectangle
 	requested  fyne.Position
 	boxSize    fyne.Size
@@ -182,16 +182,14 @@ var (
 )
 
 func newCommandMenuOverlay(menu *CommandMenu, c fyne.Canvas, pos fyne.Position) *commandMenuOverlay {
-	content := menuThemeOverride(menu)
 	o := &commandMenuOverlay{
 		menu:       menu,
 		canvas:     c,
-		content:    content,
 		background: canvas.NewRectangle(color.Transparent),
 		requested:  pos,
 	}
 	o.ExtendBaseWidget(o)
-	o.boxSize = content.MinSize()
+	o.boxSize = menu.MinSize()
 	return o
 }
 
@@ -262,7 +260,7 @@ func (o *commandMenuOverlay) clampedBoxPosition() fyne.Position {
 }
 
 func (o *commandMenuOverlay) CreateRenderer() fyne.WidgetRenderer {
-	return &commandMenuOverlayRenderer{overlay: o, objects: []fyne.CanvasObject{o.background, o.content}}
+	return &commandMenuOverlayRenderer{overlay: o, objects: []fyne.CanvasObject{o.background, o.menu}}
 }
 
 type commandMenuOverlayRenderer struct {
@@ -278,8 +276,8 @@ func (r *commandMenuOverlayRenderer) Layout(fyne.Size) {
 	boxPos := r.overlay.clampedBoxPosition()
 	r.overlay.background.Move(boxPos)
 	r.overlay.background.Resize(r.overlay.boxSize)
-	r.overlay.content.Move(boxPos)
-	r.overlay.content.Resize(r.overlay.boxSize)
+	r.overlay.menu.Move(boxPos)
+	r.overlay.menu.Resize(r.overlay.boxSize)
 }
 
 func (r *commandMenuOverlayRenderer) MinSize() fyne.Size {
@@ -295,7 +293,7 @@ func (r *commandMenuOverlayRenderer) Refresh() {
 	r.overlay.background.CornerRadius = th.Size(theme.SizeNameMenuRadius)
 	r.Layout(fyne.Size{})
 	r.overlay.background.Refresh()
-	r.overlay.content.Refresh()
+	r.overlay.menu.Refresh()
 }
 
 func (m *CommandMenu) CreateRenderer() fyne.WidgetRenderer {
@@ -475,10 +473,13 @@ func (r *commandMenuRowRenderer) Refresh() {
 	th := r.row.Theme()
 	variant := fyne.CurrentApp().Settings().ThemeVariant()
 	r.background.CornerRadius = th.Size(theme.SizeNameSelectionRadius)
-	if r.row.menu.selected == r.row.index {
-		r.background.FillColor = th.Color(theme.ColorNameFocus, variant)
-	} else {
+	// Only this rectangle needs the cursor color. Keep the menu in the app's font scope.
+	if r.row.menu.selected != r.row.index {
 		r.background.FillColor = color.Transparent
+	} else if provider := currentThemeColorProvider(); provider != nil {
+		r.background.FillColor = provider.GetCustomColor(customtheme.ColorMenuCursor)
+	} else {
+		r.background.FillColor = th.Color(theme.ColorNameFocus, variant)
 	}
 	r.label.Color = th.Color(theme.ColorNameForeground, variant)
 	r.key.Color = shortcutTextColor(r.label.Color)

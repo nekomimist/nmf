@@ -387,6 +387,12 @@ Built-in file viewer:
   toggle and advances to the next entry. Parent, directory, deleted, and
   unreadable entries replace all panes and toolbars with an inline reason;
   the same persistent `KeySink` remains focused so navigation continues.
+- Each viewer reuses its header, message area, and one widget tree per
+  layout (text, image, or hex only). The modal applies its theme when a
+  layout first joins the dialog. Refreshing the entire dialog on every
+  file change would create new Fyne font scopes. Clear the inactive grids
+  and image source on replacement and close so cached widgets do not keep
+  the old file alive. Hex rows and Markdown conversion remain lazy.
 - Preview replacement cancels stale reads. It preserves the active pane when
   that pane exists for the next file and otherwise applies the configured
   default/automatic pane choice. Per-file scroll, selection, search result,

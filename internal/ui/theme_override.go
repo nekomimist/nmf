@@ -36,15 +36,6 @@ func dialogListThemeOverride(obj fyne.CanvasObject) fyne.CanvasObject {
 	return container.NewThemeOverride(obj, customtheme.NewDialogListOverrideTheme(base, themeProvider))
 }
 
-func menuThemeOverride(obj fyne.CanvasObject) fyne.CanvasObject {
-	themeProvider := currentThemeColorProvider()
-	if themeProvider == nil {
-		return obj
-	}
-	base := fyne.CurrentApp().Settings().Theme()
-	return container.NewThemeOverride(obj, customtheme.NewMenuOverrideTheme(base, themeProvider))
-}
-
 func dialogThemeOverride(obj fyne.CanvasObject) fyne.CanvasObject {
 	if obj == nil || fyne.CurrentApp() == nil {
 		return obj

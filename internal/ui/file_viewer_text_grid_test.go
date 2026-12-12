@@ -13,6 +13,31 @@ import (
 	"nmf/internal/fileinfo"
 )
 
+func TestFileViewerTextGridReplacementResetsFileState(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	grid := newFileViewerTextGrid("abcdefghij\nsecond", nil, nil, nil)
+	grid.visibleCols, grid.visibleRows = 4, 2
+	grid.SetWrap(true)
+	grid.Find("ij", 1)
+	grid.SelectAll()
+	grid.selecting = true
+	if grid.wrapLayout == nil || grid.topWrapCol == 0 || !grid.search.set {
+		t.Fatal("expected wrapped, scrolled search results before replacement")
+	}
+
+	grid.setContent(viewerLines{lines: []string{"new"}}, false)
+	if grid.wrapLayout != nil || grid.topWrapCol != 0 || grid.topLine != 0 || grid.leftCol != 0 || grid.Wrap() {
+		t.Fatal("replacement retained wrap or scroll state")
+	}
+	if grid.search != (viewerTextSearch{}) || grid.selection.set || grid.selecting {
+		t.Fatal("replacement retained search or selection state")
+	}
+	if grid.visibleCols != 4 || grid.visibleRows != 2 || grid.maxLineWidth != 3 || grid.grid.Text() != "new" {
+		t.Fatalf("replacement viewport = %dx%d, width = %d, text = %q", grid.visibleCols, grid.visibleRows, grid.maxLineWidth, grid.grid.Text())
+	}
+}
+
 func TestFileViewerTextGridWrappedPageMovement(t *testing.T) {
 	for _, tc := range []struct {
 		name, text, before, after, end string

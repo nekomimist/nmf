@@ -34,9 +34,7 @@ type fileViewerTextGrid struct {
 	grid        *widget.TextGrid
 	selectionBG *fyne.Container
 	viewerLines
-	// maxLineWidth caches the widest display line. lines is fixed for the
-	// grid's lifetime, so the scan behind it runs at most once instead of on
-	// every horizontal cursor move and every resize.
+	// Scan for the widest display line once per preview, not on every resize.
 	maxLineWidth int
 	visible      []viewerVisibleLine
 	topLine      int
@@ -111,11 +109,26 @@ func newViewerGrid(content viewerLines, km *keymanager.KeyManager, onMoved func(
 	v := &fileViewerTextGrid{
 		grid:        widget.NewTextGrid(),
 		selectionBG: container.NewWithoutLayout(),
-		viewerLines: content,
 		visibleRows: fileViewerTextGridFallbackRows,
 		visibleCols: fileViewerTextGridFallbackCols,
 		km:          km, onMoved: onMoved, debugPrint: debugPrint,
 	}
+	v.grid.Scroll = fyne.ScrollNone
+	v.ExtendBaseWidget(v)
+	v.setContent(content, false)
+	v.debug("FileViewer: text-grid-init elapsed=%s lines=%d", time.Since(start), v.TotalLines())
+	return v
+}
+
+// setContent keeps the themed widgets and viewport geometry, but drops all
+// positions, derived data and references belonging to the previous file.
+func (v *fileViewerTextGrid) setContent(content viewerLines, wrap bool) {
+	v.viewerLines = content
+	v.topLine, v.topWrapCol, v.leftCol = 0, 0, 0
+	v.wrap, v.wrapLayout = wrap, nil
+	v.selection, v.selecting = viewerTextSelection{}, false
+	v.search = viewerTextSearch{}
+	v.maxLineWidth = 0
 	if len(content.hexData) > 0 {
 		// Hex rows use fixed-width ASCII fields. Only the last row can be shorter.
 		v.maxLineWidth = len(content.lineAt(0))
@@ -123,11 +136,7 @@ func newViewerGrid(content viewerLines, km *keymanager.KeyManager, onMoved func(
 	for i, line := range content.lines {
 		v.maxLineWidth = max(v.maxLineWidth, v.measureLine(i, line))
 	}
-	v.grid.Scroll = fyne.ScrollNone
-	v.ExtendBaseWidget(v)
 	v.refreshGrid()
-	v.debug("FileViewer: text-grid-init elapsed=%s lines=%d", time.Since(start), v.TotalLines())
-	return v
 }
 
 func viewerLocaleUsesWideAmbiguous() bool {

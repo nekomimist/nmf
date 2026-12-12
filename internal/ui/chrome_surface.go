@@ -60,7 +60,16 @@ func (b *ChromeBar) SetAccentActive(active bool) {
 		return
 	}
 	b.accentActive = active
-	b.Refresh()
+	// Refreshing the bar would also rebuild the toolbar's theme scope.
+	b.updateAccent()
+	b.accentLine.Refresh()
+}
+
+func (b *ChromeBar) updateAccent() {
+	b.accentLine.FillColor = color.Transparent
+	if b.accentActive {
+		b.accentLine.FillColor = b.Theme().Color(theme.ColorNamePrimary, currentThemeVariant())
+	}
 }
 
 // IsAccentActive reports whether the bar's accent line is currently enabled.
@@ -130,11 +139,7 @@ func (r *chromeBarRenderer) applyTheme() {
 	variant := currentThemeVariant()
 	r.bar.background.FillColor = th.Color(theme.ColorNameHeaderBackground, variant)
 	r.bar.divider.FillColor = th.Color(theme.ColorNameSeparator, variant)
-	if r.bar.accentActive {
-		r.bar.accentLine.FillColor = th.Color(theme.ColorNamePrimary, variant)
-	} else {
-		r.bar.accentLine.FillColor = color.Transparent
-	}
+	r.bar.updateAccent()
 }
 
 // StatusChipTone controls the visual weight of a compact status chip.

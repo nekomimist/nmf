@@ -50,18 +50,11 @@ type fileViewerImageView struct {
 
 func newFileViewerImageView(source image.Image, km *keymanager.KeyManager, onChanged func(), debugPrint func(format string, args ...interface{})) *fileViewerImageView {
 	v := &fileViewerImageView{
-		source:     source,
 		km:         km,
-		fit:        true,
-		zoom:       1,
 		onChanged:  onChanged,
 		debugPrint: debugPrint,
 	}
-	if source != nil {
-		bounds := source.Bounds()
-		v.centerX = float64(bounds.Dx()) / 2
-		v.centerY = float64(bounds.Dy()) / 2
-	}
+	v.setSource(source)
 	v.raster = canvas.NewRaster(v.render)
 	v.raster.ScaleMode = canvas.ImageScaleSmooth
 	v.ExtendBaseWidget(v)
@@ -72,11 +65,22 @@ func (v *fileViewerImageView) CreateRenderer() fyne.WidgetRenderer {
 	return &fileViewerImageRenderer{view: v}
 }
 
-// Fyne can cache the renderer after this view leaves the screen.
-func (v *fileViewerImageView) releaseSource() {
+// A new file starts fitted and centered, even if the previous image was panned.
+// Clear the source on close too, since Fyne can retain the renderer.
+func (v *fileViewerImageView) setSource(source image.Image) {
 	v.mu.Lock()
-	v.source = nil
+	v.source = source
+	v.fit, v.zoom = true, 1
+	v.centerX, v.centerY = 0, 0
+	if source != nil {
+		bounds := source.Bounds()
+		v.centerX = float64(bounds.Dx()) / 2
+		v.centerY = float64(bounds.Dy()) / 2
+	}
 	v.mu.Unlock()
+	if v.raster != nil {
+		v.raster.Refresh()
+	}
 }
 
 func (v *fileViewerImageView) Resize(size fyne.Size) {

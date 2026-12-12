@@ -279,10 +279,15 @@ func TestUpdateStatusBarUsesOverlayForDirectoryCacheState(t *testing.T) {
 		t.Fatalf("cache badge x = %v, want right-aligned x %v", got, want)
 	}
 
+	// The first visible layout creates the badge's theme renderer.
+	badgeTheme := badge.label.Theme()
 	fm.directoryListingState = directoryListingCachedStale
 	fm.updateStatusBar()
 	if got, want := badge.label.Text, "Cached listing — refresh failed; navigation only"; got != want {
 		t.Fatalf("stale cache status badge = %q, want %q", got, want)
+	}
+	if got, want := badge.content.Position().X, badge.container.Size().Width-badge.content.MinSize().Width; got != want {
+		t.Fatalf("stale cache badge x = %v, want right-aligned x %v", got, want)
 	}
 	if got, want := color.RGBAModel.Convert(badge.background.StrokeColor), color.RGBAModel.Convert(themeProvider.Color(fynetheme.ColorNameError, statusThemeVariant())); got != want {
 		t.Fatalf("stale cache badge border = %v, want error color %v", got, want)
@@ -303,6 +308,9 @@ func TestUpdateStatusBarUsesOverlayForDirectoryCacheState(t *testing.T) {
 	}
 	if got, want := color.RGBAModel.Convert(badge.background.StrokeColor), color.RGBAModel.Convert(themeProvider.Color(fynetheme.ColorNameInputBorder, statusThemeVariant())); got != want {
 		t.Fatalf("refreshed cache badge border after stale = %v, want neutral border %v", got, want)
+	}
+	if badge.label.Theme() != badgeTheme {
+		t.Fatal("changing directory cache state reapplied the badge theme")
 	}
 }
 
@@ -425,7 +433,11 @@ func TestMainStatusBarHighlightsMarksFilterSortAndNotice(t *testing.T) {
 
 	fm.statusNotice = "Path not found"
 	heightBeforeNotice := bar.container.MinSize().Height
+	badgeTheme := badge.label.Theme()
 	fm.updateStatusBar()
+	if badge.label.Theme() != badgeTheme {
+		t.Fatal("showing a notice reapplied the cache badge theme")
+	}
 	if !bar.noticeRow.Visible() || bar.statsRow.Visible() {
 		t.Fatalf("notice mode visibility = (notice=%t, stats=%t), want (true, false)", bar.noticeRow.Visible(), bar.statsRow.Visible())
 	}

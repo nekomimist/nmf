@@ -463,15 +463,6 @@ func NewDialogListOverrideTheme(base fyne.Theme, themeProvider interface {
 	})
 }
 
-// NewMenuOverrideTheme returns a scoped theme for command menu cursor rows.
-func NewMenuOverrideTheme(base fyne.Theme, themeProvider interface {
-	GetCustomColor(string) color.NRGBA
-}) fyne.Theme {
-	return newColorOverrideTheme(base, map[fyne.ThemeColorName]color.Color{
-		fynetheme.ColorNameFocus: themeProvider.GetCustomColor(ColorMenuCursor),
-	})
-}
-
 func newColorOverrideTheme(base fyne.Theme, colors map[fyne.ThemeColorName]color.Color) fyne.Theme {
 	if base == nil {
 		base = fynetheme.DefaultTheme()

@@ -153,7 +153,6 @@ func (b *directoryCacheStatusBadge) setState(text string, stale bool) {
 		}
 		if b.content.Visible() {
 			b.content.Hide()
-			b.container.Refresh()
 		}
 		return
 	}
@@ -173,10 +172,10 @@ func (b *directoryCacheStatusBadge) setState(text string, stale bool) {
 		changed = true
 	}
 	if changed {
-		// The right-aligning border ignores hidden children. Relayout it when
-		// the badge appears or its text width changes.
+		// Reposition the badge without refreshing the label's theme override.
 		b.background.Refresh()
-		b.container.Refresh()
+		b.container.Layout.Layout(b.container.Objects, b.container.Size())
+		canvas.Refresh(b.container)
 	}
 }
 
@@ -302,7 +301,7 @@ func (s *mainStatusBar) update(fm *FileManager) {
 		if !s.noticeRow.Visible() {
 			s.noticeRow.Show()
 		}
-		s.container.Refresh()
+		s.noticeRow.Refresh()
 		return
 	}
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Reduce memory growth when switching files in the viewer, changing window
+  focus, opening command menus, and updating status messages.
+
 ## 0.3.2 - 2026-12-09
 
 - Improve handling of malformed BMP, TIFF, WebP, JPEG XL, RAR, and 7z files.

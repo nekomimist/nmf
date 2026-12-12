@@ -36,7 +36,6 @@ type modalDialog struct {
 	title       string
 	parent      fyne.Window
 	win         *widget.PopUp
-	themeRoot   *container.ThemeOverride
 	shell       *dialogShellWidget
 	desiredSize fyne.Size
 	onClosed    func()
@@ -56,18 +55,14 @@ func newModalDialogWithOptions(title string, content fyne.CanvasObject, parent f
 
 	shell := newDialogShellWidget(title, content, opts.headerTrailing, accentFrame, opts.compactBody)
 	var popup *widget.PopUp
-	var themeRoot *container.ThemeOverride
 	if parent != nil && parent.Canvas() != nil {
-		themed := dialogThemeOverride(shell)
-		themeRoot, _ = themed.(*container.ThemeOverride)
-		popup = widget.NewModalPopUp(themed, parent.Canvas())
+		popup = widget.NewModalPopUp(dialogThemeOverride(shell), parent.Canvas())
 	}
 	return &modalDialog{
-		title:     title,
-		parent:    parent,
-		win:       popup,
-		themeRoot: themeRoot,
-		shell:     shell,
+		title:  title,
+		parent: parent,
+		win:    popup,
+		shell:  shell,
 	}
 }
 
@@ -115,10 +110,8 @@ func (d *modalDialog) SetOnClosed(closed func()) {
 }
 
 func (d *modalDialog) Refresh() {
-	if d.themeRoot != nil {
-		d.themeRoot.Refresh()
-	}
 	if d.win != nil {
+		// PopUp.Refresh also refreshes its content, including the dialog theme.
 		d.win.Refresh()
 	}
 }

@@ -6,9 +6,40 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/theme"
 
+	"nmf/internal/config"
 	"nmf/internal/keymanager"
+	customtheme "nmf/internal/theme"
 )
+
+func TestCommandMenuCursorColor(t *testing.T) {
+	app := test.NewApp()
+	defer app.Quit()
+	menu := NewCommandMenu([]keymanager.CommandMenuItem{{Label: "One"}, {Label: "Two"}}, nil)
+	row := newCommandMenuRow(menu, 0)
+	renderer := row.CreateRenderer().(*commandMenuRowRenderer)
+	defer renderer.Destroy()
+	renderer.Refresh()
+	if got, want := renderer.background.FillColor, row.Theme().Color(theme.ColorNameFocus, app.Settings().ThemeVariant()); got != want {
+		t.Fatalf("default menu cursor = %v, want %v", got, want)
+	}
+
+	cfg := config.Default()
+	cfg.Theme.Colors = map[string]config.ThemeColorConfig{
+		customtheme.ColorMenuCursor: {Value: &config.ThemeColorValue{RGBA: [4]uint8{13, 14, 15, 16}, IsRGBA: true}},
+	}
+	app.Settings().SetTheme(customtheme.NewCustomTheme(cfg, nil))
+	renderer.Refresh()
+	if got, want := renderer.background.FillColor, (color.NRGBA{13, 14, 15, 16}); got != want {
+		t.Fatalf("custom menu cursor = %v, want %v", got, want)
+	}
+	menu.selectNext()
+	renderer.Refresh()
+	if renderer.background.FillColor != color.Transparent {
+		t.Fatal("unselected row retained the menu cursor color")
+	}
+}
 
 func TestShortcutTextColorDimsOnlyAlpha(t *testing.T) {
 	foreground := color.NRGBA{R: 255, G: 80, B: 32, A: 128}
@@ -240,7 +271,7 @@ func TestCommandMenuOverlayDoesNotAddLegacyPopupPadding(t *testing.T) {
 	}, nil)
 
 	overlay := newCommandMenuOverlay(menu, c, fyne.NewPos(10, 10))
-	if got, want := overlay.boxSize, overlay.content.MinSize(); got != want {
+	if got, want := overlay.boxSize, menu.MinSize(); got != want {
 		t.Fatalf("overlay box size = %v, want content size %v", got, want)
 	}
 }

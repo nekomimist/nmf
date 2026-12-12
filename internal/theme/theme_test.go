@@ -250,9 +250,6 @@ func TestScopedOverrideThemes(t *testing.T) {
 				ColorDialogListCursor: {
 					Value: &config.ThemeColorValue{RGBA: [4]uint8{9, 10, 11, 12}, IsRGBA: true},
 				},
-				ColorMenuCursor: {
-					Value: &config.ThemeColorValue{RGBA: [4]uint8{13, 14, 15, 16}, IsRGBA: true},
-				},
 			},
 		},
 	}
@@ -269,10 +266,5 @@ func TestScopedOverrideThemes(t *testing.T) {
 	listTheme := NewDialogListOverrideTheme(theme.LightTheme(), customTheme)
 	if got, want := listTheme.Color(theme.ColorNameSelection, theme.VariantLight), (color.NRGBA{9, 10, 11, 12}); got != want {
 		t.Fatalf("dialog list selection = %#v, want %#v", got, want)
-	}
-
-	menuTheme := NewMenuOverrideTheme(theme.LightTheme(), customTheme)
-	if got, want := menuTheme.Color(theme.ColorNameFocus, theme.VariantLight), (color.NRGBA{13, 14, 15, 16}); got != want {
-		t.Fatalf("menu focus = %#v, want %#v", got, want)
 	}
 }

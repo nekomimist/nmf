@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 )
@@ -94,12 +95,17 @@ func TestChromeBarAccentTogglesWithoutChangingMinHeight(t *testing.T) {
 	app := test.NewApp()
 	defer app.Quit()
 
-	bar := NewChromeBar(widget.NewLabel("header"), ChromeBarDividerBottom, 2, 2, 6, 6)
+	label := widget.NewLabel("header")
+	bar := NewChromeBar(container.NewThemeOverride(label, app.Settings().Theme()), ChromeBarDividerBottom, 2, 2, 6, 6)
 	beforeHeight := bar.MinSize().Height
+	beforeTheme := label.Theme()
 
 	bar.SetAccentActive(true)
 	if !bar.IsAccentActive() {
 		t.Fatal("expected chrome bar accent active")
+	}
+	if _, _, _, alpha := bar.accentLine.FillColor.RGBA(); alpha == 0 {
+		t.Fatal("active accent line is transparent")
 	}
 	if got := bar.MinSize().Height; got != beforeHeight {
 		t.Fatalf("min height with accent = %v, want unchanged %v", got, beforeHeight)
@@ -108,6 +114,12 @@ func TestChromeBarAccentTogglesWithoutChangingMinHeight(t *testing.T) {
 	bar.SetAccentActive(false)
 	if bar.IsAccentActive() {
 		t.Fatal("expected chrome bar accent inactive")
+	}
+	if _, _, _, alpha := bar.accentLine.FillColor.RGBA(); alpha != 0 {
+		t.Fatal("inactive accent line is visible")
+	}
+	if label.Theme() != beforeTheme {
+		t.Fatal("toggling the accent reapplied the toolbar theme")
 	}
 }
 
