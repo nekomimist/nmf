@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.4 - 2026-12-23
+
 - Reduce writes to `state.json` by saving five seconds after the last change
   or every 30 seconds during continuous updates. NMF still saves pending
   changes on exit.
