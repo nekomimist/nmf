@@ -350,8 +350,10 @@ sort — to a separate `state.json` file. The app treats `config.json` as read-o
 - macOS: `~/Library/Application Support/nekomimist/nmf/state.json`
 - Windows: `%LOCALAPPDATA%\nekomimist\nmf\state.json`
 
-Saves are debounced (~500ms after the last change) and written atomically
-(temp file, then rename), and pending writes are flushed on shutdown.
+NMF schedules a save five seconds after the last change or 30 seconds after
+the first pending change, whichever comes first. It writes the full state to
+a temporary file and renames it over `state.json`. On shutdown, NMF saves
+pending changes immediately and waits for the write to finish.
 
 Shape of `state.json`:
 

@@ -457,6 +457,8 @@ func (s *State) EffectiveSort(configDefault SortConfig) SortConfig {
 	return configDefault
 }
 
+const maxStateSaveDelay = 30 * time.Second
+
 // StateManager coalesces runtime-state changes and serializes atomic writes.
 type StateManager struct {
 	statePath  string
@@ -464,6 +466,7 @@ type StateManager struct {
 
 	mu               sync.Mutex
 	saveDelay        time.Duration
+	saveDeadline     time.Time // Fixed from the first change until capture.
 	timer            *time.Timer
 	revision         uint64
 	pending          *State
@@ -492,7 +495,7 @@ func NewStateManagerWithPath(statePath string, debugPrint func(format string, ar
 	if debugPrint == nil {
 		debugPrint = func(string, ...interface{}) {}
 	}
-	return &StateManager{statePath: statePath, debugPrint: debugPrint, saveDelay: 500 * time.Millisecond}
+	return &StateManager{statePath: statePath, debugPrint: debugPrint, saveDelay: 5 * time.Second}
 }
 
 // StatePath returns the full state.json path used by this manager.
@@ -662,13 +665,24 @@ func (m *StateManager) schedule(state *State, dispatch func(func())) error {
 	if m.closed {
 		return ErrStateManagerClosed
 	}
+	now := time.Now()
+	owned := dispatch != nil
+	if m.pending == nil {
+		m.saveDeadline = now.Add(maxStateSaveDelay)
+	} else if !now.Before(m.saveDeadline) && m.owned == owned {
+		// Keep the due timer or queued callback valid while the owner is
+		// busy. Switching between owned and copied state needs a new callback.
+		m.pending = state
+		return nil
+	}
 	m.revision++
 	rev := m.revision
-	m.pending, m.owned = state, dispatch != nil
+	m.pending, m.owned = state, owned
 	if m.timer != nil {
 		m.timer.Stop()
 	}
-	m.timer = time.AfterFunc(m.saveDelay, func() {
+	delay := min(m.saveDelay, m.saveDeadline.Sub(now))
+	m.timer = time.AfterFunc(delay, func() {
 		if dispatch == nil {
 			m.saveDue(rev)
 		} else {

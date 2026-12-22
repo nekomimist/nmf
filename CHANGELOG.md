@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Reduce writes to `state.json` by saving five seconds after the last change
+  or every 30 seconds during continuous updates. NMF still saves pending
+  changes on exit.
+
 ## 0.3.3 - 2026-12-12
 
 - Revert Fyne from v2.8.4 to v2.8.3 because repeatedly opening the viewer

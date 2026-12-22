@@ -231,10 +231,12 @@ struct and persisted separately to `state.json`, managed by `StateManager`.
 Full JSON shape and OS-specific paths are documented in
 `docs/configuration.md`'s "Runtime State" section.
 
-- Interactive mutations reset a 500ms timer. The timer queues one snapshot
-  on the Fyne call thread, then the manager writes it in the background.
-  Writes are serialized by revision. `Flush` and `Close` capture any pending
-  changes synchronously on the owner thread or after the event loop exits.
+- Interactive mutations reset a five-second timer, capped at 30 seconds
+  from the first pending change. The timer queues a snapshot on the Fyne
+  call thread. Each capture starts a new window for subsequent changes.
+  The manager serializes background writes by revision. `Flush` and `Close`
+  capture any pending changes synchronously on the owner thread or after
+  the event loop exits.
 - Writes are atomic: `saveState` marshals to a temp file in the state
   directory, then renames it over `state.json`, so a crash mid-write cannot
   leave a corrupt file behind.

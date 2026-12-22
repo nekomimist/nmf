@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -647,6 +648,83 @@ func TestNewStateManagerWithPath(t *testing.T) {
 	if state == nil {
 		t.Fatal("expected non-nil default state")
 	}
+}
+
+func TestStateSaveWaitsFiveSecondsAfterLastChange(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sm := newTestStateManager(t, filepath.Join(t.TempDir(), "state.json"))
+		state := newDefaultState()
+		if err := sm.SaveAsync(state); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(4 * time.Second)
+		state.NavigationHistory.Pinned = []string{"/latest"}
+		if err := sm.SaveAsync(state); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(5*time.Second - time.Nanosecond)
+		synctest.Wait()
+		if _, err := os.Stat(sm.StatePath()); !os.IsNotExist(err) {
+			t.Fatalf("expected no state file before five idle seconds, stat error = %v", err)
+		}
+		time.Sleep(time.Nanosecond)
+		synctest.Wait()
+		got, err := sm.Load("")
+		if err != nil || !slices.Equal(got.NavigationHistory.Pinned, []string{"/latest"}) {
+			t.Fatalf("persisted state = %+v, err %v", got, err)
+		}
+	})
+}
+
+func TestScheduledStateSaveCapsContinuousChangesAtThirtySeconds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		sm := newTestStateManager(t, filepath.Join(t.TempDir(), "state.json"))
+		queued := make(chan func(), 1)
+		dispatch := func(fn func()) {
+			select {
+			case queued <- fn:
+			default:
+				t.Error("multiple saves queued")
+			}
+		}
+		schedule := func(path string) {
+			t.Helper()
+			state := newDefaultState()
+			state.NavigationHistory.Pinned = []string{path}
+			if err := sm.ScheduleSave(state, dispatch); err != nil {
+				t.Fatal(err)
+			}
+		}
+
+		// Each capture starts a fresh deadline for the next burst.
+		for _, path := range []string{"/first", "/second"} {
+			schedule("/start")
+			for range 7 {
+				time.Sleep(4 * time.Second)
+				schedule("/changing")
+			}
+			time.Sleep(2*time.Second - time.Nanosecond)
+			synctest.Wait()
+			if len(queued) != 0 {
+				t.Fatal("save queued before the deadline")
+			}
+			time.Sleep(time.Nanosecond)
+			synctest.Wait()
+			select {
+			case capture := <-queued:
+				// A change while the owner callback is queued must not defer it.
+				schedule(path)
+				capture()
+			default:
+				t.Fatal("save not queued at the deadline")
+			}
+			synctest.Wait()
+			got, err := sm.Load("")
+			if err != nil || !slices.Equal(got.NavigationHistory.Pinned, []string{path}) {
+				t.Fatalf("persisted state = %+v, err %v, want %q", got, err, path)
+			}
+		}
+	})
 }
 
 func TestScheduledStateSaveCoalescesAndClosesWithQueuedOwnerCallback(t *testing.T) {
