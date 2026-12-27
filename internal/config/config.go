@@ -70,6 +70,7 @@ type rawUIConfig struct {
 	Viewer            rawViewerConfig            `json:"viewer"`
 	Archive           rawArchiveConfig           `json:"archive"`
 	IME               rawIMEConfig               `json:"ime"`
+	Search            rawSearchConfig            `json:"search"`
 	CursorStyle       rawCursorStyleConfig       `json:"cursorStyle"`
 	CursorMemory      rawCursorMemoryConfig      `json:"cursorMemory"`
 	NavigationHistory rawNavigationHistoryConfig `json:"navigationHistory"`
@@ -103,6 +104,10 @@ type rawCursorStyleConfig struct {
 
 type rawIMEConfig struct {
 	Enabled *bool `json:"enabled"`
+}
+
+type rawSearchConfig struct {
+	RomajiTable *string `json:"romajiTable"`
 }
 
 type rawArchiveConfig struct {
@@ -306,6 +311,7 @@ type UIConfig struct {
 	Viewer            ViewerConfig            `json:"viewer"`
 	Archive           ArchiveConfig           `json:"archive"`
 	IME               IMEConfig               `json:"ime"`
+	Search            SearchConfig            `json:"search"`
 	CursorStyle       CursorStyleConfig       `json:"cursorStyle"`
 	CursorMemory      CursorMemoryConfig      `json:"cursorMemory"`
 	NavigationHistory NavigationHistoryConfig `json:"navigationHistory"`
@@ -318,6 +324,11 @@ type UIConfig struct {
 // IMEConfig controls platform IME integration behavior.
 type IMEConfig struct {
 	Enabled bool `json:"enabled"` // Whether to update native IME candidate/composition anchor positions
+}
+
+// SearchConfig selects how Migemo interprets romaji in search queries.
+type SearchConfig struct {
+	RomajiTable string `json:"romajiTable"` // "default" or "azik"
 }
 
 // ArchiveConfig controls archive virtual directory behavior.
@@ -558,6 +569,9 @@ func getDefaultConfig() *Config {
 			IME: IMEConfig{
 				Enabled: true,
 			},
+			Search: SearchConfig{
+				RomajiTable: "default",
+			},
 			CursorStyle: CursorStyleConfig{
 				Type:      "underline",
 				Thickness: 2,
@@ -619,6 +633,11 @@ func getConfigPath() string {
 	}
 
 	return filepath.Join(configDir, "config.json")
+}
+
+// IsValidRomajiTable reports whether value selects a built-in Migemo table.
+func IsValidRomajiTable(value string) bool {
+	return value == "default" || value == "azik"
 }
 
 // IsValidSortBy reports whether value is a supported sort field.

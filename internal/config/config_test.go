@@ -97,6 +97,9 @@ func TestGetDefaultConfig(t *testing.T) {
 	if !config.UI.IME.Enabled {
 		t.Error("Expected IME integration to be enabled by default")
 	}
+	if config.UI.Search.RomajiTable != "default" {
+		t.Errorf("default romaji table = %q, want default", config.UI.Search.RomajiTable)
+	}
 
 	// Test CursorStyle defaults
 	if config.UI.CursorStyle.Type != "underline" {
@@ -589,6 +592,7 @@ func TestManagerLoadRejectsInvalidValues(t *testing.T) {
 		{name: "scroll margin", json: `{"ui":{"scrollMargin":-1}}`, want: "ui.scrollMargin"},
 		{name: "cursor entries", json: `{"ui":{"cursorMemory":{"maxEntries":-1}}}`, want: "ui.cursorMemory.maxEntries"},
 		{name: "viewer size", json: `{"ui":{"viewer":{"maxWidth":-1}}}`, want: "ui.viewer.maxWidth"},
+		{name: "empty romaji table", json: `{"ui":{"search":{"romajiTable":""}}}`, want: "ui.search.romajiTable"},
 		// icon and font were listed as cursor styles but never implemented, so
 		// setting one silently rendered an underline instead.
 		{name: "cursor style icon", json: `{"ui":{"cursorStyle":{"type":"icon"}}}`, want: "ui.cursorStyle.type"},
@@ -674,6 +678,7 @@ func TestManagerLoadReadsHandWrittenConfigFile(t *testing.T) {
 			"showHiddenFiles": false,
 			"sort": {"sortBy": "modified", "sortOrder": "desc", "directoriesFirst": true},
 			"viewer": {"defaultWrap": true},
+			"search": {"romajiTable": "azik"},
 			"cursorStyle": {"type": "background", "thickness": 5},
 			"directoryJumps": {"entries": [
 				{"shortcut": "p", "directory": "/projects"},
@@ -713,6 +718,9 @@ func TestManagerLoadReadsHandWrittenConfigFile(t *testing.T) {
 	}
 	if !loadedConfig.UI.Viewer.DefaultWrap {
 		t.Error("Expected loaded viewer default wrap to be true")
+	}
+	if loadedConfig.UI.Search.RomajiTable != "azik" {
+		t.Errorf("loaded romaji table = %q, want azik", loadedConfig.UI.Search.RomajiTable)
 	}
 	if len(loadedConfig.UI.DirectoryJumps.Entries) != 3 {
 		t.Fatalf("Expected loaded directory jumps length 3, got %d", len(loadedConfig.UI.DirectoryJumps.Entries))

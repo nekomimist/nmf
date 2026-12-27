@@ -68,6 +68,7 @@ nmf.ui(show_hidden_files = True, item_spacing = 2, scroll_margin = 3)
 nmf.debug_logging(enabled = True, log_directory = "logs", max_files = 10)
 nmf.copy(preserve_timestamps = False)
 nmf.archive(zip_name_encoding = "shift_jis")
+nmf.search(romaji_table = "azik")
 nmf.sort(by = "extension", order = "asc", directories_first = True)
 nmf.cursor_style(type = "border", thickness = 2)
 
@@ -183,6 +184,7 @@ Scalar sections:
 - `nmf.viewer(max_width = int, max_height = int, default_pane = str,
   default_wrap = bool)`
 - `nmf.archive(zip_name_encoding = str)`
+- `nmf.search(romaji_table = "default|azik")`
 - `nmf.sort(by = "name|size|modified|extension", order = "asc|desc",
   directories_first = bool, temporary = bool)`
 - `nmf.cursor_style(type = "underline|border|background", thickness = int)`
@@ -241,6 +243,14 @@ with `w`.
 `nmf.archive(zip_name_encoding = "...")` sets the fallback charset for ZIP entry
 names that are not marked as UTF-8. Common values include `shift_jis` (default),
 `cp437`, and `utf-8`.
+
+`nmf.search(romaji_table = "azik")` selects [DDSKK-style AZIK](configuration.md#azik-input)
+for Migemo searches in all windows. Use `"default"` for standard romaji.
+Omitting `romaji_table` keeps the current setting. NMF selects the search
+provider after loading `init.star`, so a startup helper can set this option.
+Calling `nmf.search` from a command, key binding, or menu callback raises an
+error even if no search has run yet.
+
 `nmf.unkey` appends a binding to the built-in `noop` command, which disables a
 default key binding with the same key for the current run. Key binding
 `target` accepts `"main"`, `"lineEdit"`, or `"fileViewer"`. Callable `fn`

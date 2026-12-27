@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Search Japanese names with DDSKK-style AZIK by setting `ui.search.romajiTable`
+  to `"azik"` in `config.json` or calling `nmf.search(romaji_table = "azik")`
+  in `init.star`. Standard romaji remains the default.
+
 ## 0.3.4 - 2026-12-23
 
 - Reduce writes to `state.json` by saving five seconds after the last change

@@ -100,6 +100,9 @@ func mergeUIConfig(dst *UIConfig, src *rawUIConfig) {
 	if src.IME.Enabled != nil {
 		dst.IME.Enabled = *src.IME.Enabled
 	}
+	if src.Search.RomajiTable != nil {
+		dst.Search.RomajiTable = *src.Search.RomajiTable
+	}
 	mergeCursorStyleConfig(&dst.CursorStyle, &src.CursorStyle)
 	mergeHistoryLimits(dst, src)
 	mergeUIEntries(dst, src)

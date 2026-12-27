@@ -57,6 +57,10 @@ type applicationRuntimeOptions struct {
 
 func newApplicationRuntime(app fyne.App, options applicationRuntimeOptions) *ApplicationRuntime {
 	broker := newApplicationPromptBroker()
+	newSearchProvider := search.NewProvider
+	if options.Config.UI.Search.RomajiTable == "azik" {
+		newSearchProvider = search.NewAZIKProvider
+	}
 	runtime := &ApplicationRuntime{
 		app:                     app,
 		config:                  options.Config,
@@ -71,7 +75,7 @@ func newApplicationRuntime(app fyne.App, options applicationRuntimeOptions) *App
 		promptBroker:            broker,
 		windows:                 newFileManagerWindowRegistry(),
 		navigationHistoryEvents: newNavigationHistoryEventHub(),
-		searchMatchers:          search.NewProvider(debugPrint),
+		searchMatchers:          newSearchProvider(debugPrint),
 	}
 	runtime.idleMemory = newIdleMemoryRelease(runtime.jobManager)
 	lifecycle := app.Lifecycle()

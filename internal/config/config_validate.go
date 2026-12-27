@@ -37,6 +37,9 @@ func validateRawUIConfig(cfg *rawUIConfig) error {
 	if cfg.Archive.ZipNameEncoding != nil && strings.TrimSpace(*cfg.Archive.ZipNameEncoding) == "" {
 		return fmt.Errorf("ui.archive.zipNameEncoding must not be empty")
 	}
+	if table := cfg.Search.RomajiTable; table != nil && !IsValidRomajiTable(*table) {
+		return fmt.Errorf("ui.search.romajiTable must be default or azik")
+	}
 	if err := validateRawCursorStyleConfig(&cfg.CursorStyle); err != nil {
 		return err
 	}

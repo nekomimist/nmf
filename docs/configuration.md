@@ -16,7 +16,7 @@ lives in a separate `state.json`; see [Runtime State](#runtime-state) below.
 Unknown object fields and invalid bounded/enum values are startup errors rather
 than silently ignored settings. This includes non-positive window sizes and
 entry limits, negative spacing/scroll margins/viewer sizes/cursor thickness,
-and unsupported sort, viewer-pane, or cursor-style values. Known legacy
+and unsupported sort, viewer-pane, romaji-table, or cursor-style values. Known legacy
 runtime-state fields remain accepted until their one-time migration to
 `state.json` completes.
 Only a missing `config.json` selects defaults; permission and other read errors
@@ -123,6 +123,9 @@ temp directory), SMB credentials cached in the OS keyring (service
     },
     "ime": {
       "enabled": true
+    },
+    "search": {
+      "romajiTable": "default"
     },
     "cursorStyle": {
       "type": "underline",
@@ -234,6 +237,8 @@ temp directory), SMB credentials cached in the OS keyring (service
   and `utf-8`.
 - `ime.enabled`: enable native IME candidate/composition position hints on
   platforms that support them. Set to `false` to disable this integration.
+- `search.romajiTable` selects `default` (gomigemo) or `azik` (DDSKK-style
+  AZIK) for [search matching](#search-matching).
 - `cursorStyle.type`: one of `underline`, `border`, or `background`.
 - `cursorStyle.thickness`: underline or border thickness.
 
@@ -445,8 +450,8 @@ also remove the old `entries`/`current`/`enabled`/etc. sub-fields from
 
 ## Search Matching
 
-Navigation History, Apply Filter, Incremental Search, and Copy/Move destination
-search use case-insensitive substring matching plus migemo expansion for
+Navigation History, Apply Filter history, Incremental Search, and destination
+search use case-insensitive substring matching plus Migemo expansion for
 Japanese names.
 Whitespace-separated query tokens are combined as unordered AND conditions.
 Migemo uses the embedded dictionary and is enabled automatically when it loads;
@@ -456,6 +461,29 @@ marked with `*`.
 
 Directory Jump is intentionally separate: it filters only by configured shortcut
 prefix and does not use migemo.
+
+### AZIK input
+
+Set `ui.search.romajiTable` to `"azik"` in `config.json` and restart NMF to
+use the [DDSKK AZIK layout](https://ddskk.readthedocs.io/ja/latest/07_other-IM.html)
+in all windows. Omit the setting or use `"default"` to keep gomigemo's
+standard romaji rules. At startup, [`nmf.search(romaji_table = "azik")`](starlark-configuration.md#configuration-api)
+in `init.star` can override the JSON setting for the current run.
+
+| AZIK query | Example match |
+| --- | --- |
+| `kzji` | 漢字 |
+| `kgp` | 京都 |
+| `nihlgo` or `nihoqgo` | 日本語 |
+| `ga;kp` | 学校 |
+| `xxa` | ぁ |
+
+Some keystrokes have a different reading in AZIK. For example, `ng` starts
+the にゃ row, so `nihongo` reads as にほにょ. Both `:` and `'` enter the long
+vowel mark ー. Uppercase letters still start Migemo clauses, with the
+special sequences `kA` (ヵ), `kE` (ヶ), and `wA` (ゎ).
+The setting affects only Migemo expansion. Literal searches, paths entered
+directly, and applied glob patterns keep the original input.
 
 ## Directory Jumps
 

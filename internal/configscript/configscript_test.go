@@ -34,6 +34,7 @@ nmf.ui(show_hidden_files = False, item_spacing = 2, scroll_margin = 5)
 nmf.copy(preserve_timestamps = True)
 nmf.viewer(max_width = 1200, max_height = 900, default_pane = "text", default_wrap = True)
 nmf.archive(zip_name_encoding = "cp437")
+nmf.search(romaji_table = "azik")
 nmf.sort(by = "extension", order = "desc", directories_first = False)
 nmf.cursor_style(type = "border", thickness = 3)
 nmf.cursor_memory(max_entries = 12)
@@ -121,6 +122,9 @@ nmf.command("user.parent", parent)
 	}
 	if cfg.UI.Archive.ZipNameEncoding != "cp437" {
 		t.Fatalf("archive = %+v, want cp437", cfg.UI.Archive)
+	}
+	if cfg.UI.Search.RomajiTable != "azik" {
+		t.Fatalf("romaji table = %q, want azik", cfg.UI.Search.RomajiTable)
 	}
 	if cfg.UI.Sort.SortBy != "extension" || cfg.UI.Sort.SortOrder != "desc" || cfg.UI.Sort.DirectoriesFirst {
 		t.Fatalf("sort = %+v, want extension desc dirs=false", cfg.UI.Sort)
@@ -404,6 +408,38 @@ func TestDebugLoggingRejectsInvalidMaxFiles(t *testing.T) {
 
 	if _, err := Load(path, testConfig(), Options{}); err == nil || !strings.Contains(err.Error(), "max_files must be positive") {
 		t.Fatalf("Load error = %v, want max_files validation", err)
+	}
+}
+
+func TestSearchRomajiTableOverlay(t *testing.T) {
+	for _, tt := range []struct {
+		name, source, want string
+		wantErr            bool
+	}{
+		{"omitted keeps JSON", `nmf.search()`, "azik", false},
+		{"startup helper overrides JSON", `
+def configure_search():
+    nmf.search(romaji_table = "default")
+configure_search()
+`, "default", false},
+		{"unknown", `nmf.search(romaji_table = "custom")`, "azik", true},
+		{"empty", `nmf.search(romaji_table = "")`, "azik", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), FileName)
+			if err := os.WriteFile(path, []byte(tt.source), 0600); err != nil {
+				t.Fatal(err)
+			}
+			cfg := config.Default()
+			cfg.UI.Search.RomajiTable = "azik"
+			_, err := Load(path, cfg, Options{})
+			if (err != nil) != tt.wantErr || (err != nil && !strings.Contains(err.Error(), "romaji_table must be default or azik")) {
+				t.Fatalf("Load error = %v, want romaji table error = %t", err, tt.wantErr)
+			}
+			if got := cfg.UI.Search.RomajiTable; got != tt.want {
+				t.Fatalf("romaji table = %q, want %q", got, tt.want)
+			}
+		})
 	}
 }
 

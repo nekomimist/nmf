@@ -17,6 +17,7 @@ func TestRuntimeCommandErrorsNotifyAllEntryPoints(t *testing.T) {
 		name, expression, message string
 	}{
 		{"configuration", `nmf.window(width = 800)`, "cannot be used while a custom command is running"},
+		{"search", `nmf.search(romaji_table = "azik")`, "nmf.search cannot be used while a custom command is running"},
 		{"sort", `nmf.sort(by = "size")`, "use temporary=True"},
 		{"arguments", `nmf.exec("")`, "exec command must not be empty"},
 		{"evaluation", `{}["missing"]`, "missing"},

@@ -20,6 +20,7 @@ func TestMergeConfigValidationLeavesDefaultsUnchanged(t *testing.T) {
 		{"spacing", `{"window":{"width":1234},"ui":{"itemSpacing":-1}}`, "ui.itemSpacing must be zero or positive"},
 		{"viewer", `{"window":{"width":1234},"ui":{"viewer":{"maxHeight":-1}}}`, "ui.viewer.maxHeight must be zero or positive"},
 		{"archive", `{"window":{"width":1234},"ui":{"archive":{"zipNameEncoding":" "}}}`, "ui.archive.zipNameEncoding must not be empty"},
+		{"search", `{"window":{"width":1234},"ui":{"search":{"romajiTable":"custom"}}}`, "ui.search.romajiTable must be default or azik"},
 		{"cursor", `{"window":{"width":1234},"ui":{"cursorStyle":{"thickness":-1}}}`, "ui.cursorStyle.thickness must be zero or positive"},
 		{"history", `{"window":{"width":1234},"ui":{"fileFilter":{"maxEntries":0}}}`, "ui.fileFilter.maxEntries must be positive"},
 		{"first error wins", `{"window":{"width":1234},"ui":{"sort":{"sortOrder":"invalid"},"viewer":{"maxWidth":-1}}}`, "ui.sort.sortOrder must be asc or desc"},

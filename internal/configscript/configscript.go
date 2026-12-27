@@ -246,6 +246,7 @@ func (rt *Runtime) predeclared() starlark.StringDict {
 			"copy":               starlark.NewBuiltin("nmf.copy", rt.builtinCopy),
 			"viewer":             starlark.NewBuiltin("nmf.viewer", rt.builtinViewer),
 			"archive":            starlark.NewBuiltin("nmf.archive", rt.builtinArchive),
+			"search":             starlark.NewBuiltin("nmf.search", rt.builtinSearch),
 			"sort":               starlark.NewBuiltin("nmf.sort", rt.builtinSort),
 			"cursor_style":       starlark.NewBuiltin("nmf.cursor_style", rt.builtinCursorStyle),
 			"cursor_memory":      starlark.NewBuiltin("nmf.cursor_memory", rt.builtinCursorMemory),
@@ -592,6 +593,21 @@ func (rt *Runtime) builtinArchive(thread *starlark.Thread, fn *starlark.Builtin,
 		return nil, err
 	}
 	rt.cfg.UI.Archive.ZipNameEncoding = strings.TrimSpace(zipNameEncoding)
+	return starlark.None, nil
+}
+
+func (rt *Runtime) builtinSearch(thread *starlark.Thread, fn *starlark.Builtin, args starlark.Tuple, kwargs []starlark.Tuple) (starlark.Value, error) {
+	if err := rejectCommandContext(thread, fn.Name()); err != nil {
+		return nil, err
+	}
+	table := rt.cfg.UI.Search.RomajiTable
+	if err := starlark.UnpackArgs(fn.Name(), args, kwargs, "romaji_table?", &table); err != nil {
+		return nil, err
+	}
+	if !config.IsValidRomajiTable(table) {
+		return nil, fmt.Errorf("search romaji_table must be default or azik")
+	}
+	rt.cfg.UI.Search.RomajiTable = table
 	return starlark.None, nil
 }
 
